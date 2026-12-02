@@ -114,7 +114,8 @@ services:
       SERVICE_8082_IGNORE: "true"
       HTTP_ADDRESS: 0.0.0.0
       GRPC_HOST: 0.0.0.0
-      DB_URL: jdbc:postgresql://postgres:5432/lawflux_cases
+      # Keep an older local cases database intact when its Flyway history differs.
+      DB_URL: jdbc:postgresql://postgres:5432/${CASES_DB_NAME:-lawflux_cases}
       DB_USER: lawflux_cases
       DB_PASSWORD: ${CASES_DB_PASSWORD:?Mot de passe requis}
       CASES_ACCESS_ENABLED: "true"
