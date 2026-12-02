@@ -51,7 +51,8 @@ public class JdbcCaseAccessRepository implements CaseAccessRepository {
     public void grant(UUID cabinetId, UUID caseId, UUID userId, AccessKind kind, UUID actorId) {
         String requiredRole = kind == AccessKind.CLIENT ? "client" : "lawyer";
         Boolean member = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM cabinet_directory WHERE cabinet_id=? "
-                + "AND user_id=? AND member_role=?)", Boolean.class, cabinetId, userId, requiredRole);
+                + "AND user_id=? AND (member_role=? OR (? AND member_role='assistant')))", Boolean.class,
+                cabinetId, userId, requiredRole, kind == AccessKind.STAFF);
         if (!Boolean.TRUE.equals(member)) throw new IllegalArgumentException("Membre du cabinet introuvable ou rôle invalide");
         jdbc.update("INSERT INTO case_access_grants "
                         + "(id, case_id, cabinet_id, user_id, kind, granted_by, granted_at) "

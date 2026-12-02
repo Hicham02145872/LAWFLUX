@@ -1,5 +1,6 @@
 package ma.lawflux.cases.api;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -16,6 +17,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/internal/work")
 public class CaseWorkController {
+    private static final String TASK_SELECT = "SELECT t.id,t.case_id AS \"caseId\",t.title,t.due_at AS \"dueAt\","
+            + "t.completed_at AS \"completedAt\",t.assignee_id AS \"assigneeId\","
+            + "COALESCE(d.display_name,t.assignee_id::text) AS \"assigneeName\","
+            + "t.priority,(t.completed_at IS NULL AND t.due_at<now()) AS overdue "
+            + "FROM case_tasks t JOIN case_records c ON c.id=t.case_id AND c.cabinet_id=t.cabinet_id "
+            + "LEFT JOIN cabinet_directory d ON d.cabinet_id=t.cabinet_id AND d.user_id=t.assignee_id ";
     private final JdbcTemplate db;
     private final CaseAccessService access;
 
@@ -64,6 +71,12 @@ public class CaseWorkController {
         return value.trim();
     }
 
+    private String optional(String value, int max) {
+        if (value == null || value.isBlank()) return null;
+        if (value.length() > max) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Champ trop long");
+        return value.trim();
+    }
+
     @GetMapping("/membres/moi")
     public Map<String, Object> register(@AuthenticationPrincipal Jwt jwt) {
         CaseCaller caller = caller(jwt);
@@ -88,7 +101,7 @@ public class CaseWorkController {
         // Chef de projet : les membres apparaissent après leur première connexion au cabinet.
         // L'identité et le rôle viennent du jeton signé ; l'API US-04 pourra remplacer ce répertoire.
         return db.queryForList("SELECT user_id AS \"userId\",display_name AS \"displayName\",member_role AS role "
-                + "FROM cabinet_directory WHERE cabinet_id=? AND (member_role='lawyer' "
+                + "FROM cabinet_directory WHERE cabinet_id=? AND (member_role IN ('lawyer','assistant') "
                 + "OR (? AND member_role='client')) ORDER BY member_role,display_name",
                 caller.cabinetId(), caller.hasRole("cabinet_manager"));
     }
@@ -107,7 +120,7 @@ public class CaseWorkController {
         manager(caller);
         UUID id = UUID.randomUUID();
         db.update("INSERT INTO clients (id,cabinet_id,name,email,phone) VALUES (?,?,?,?,?)",
-                id, caller.cabinetId(), required(input.name(), 255), input.email(), input.phone());
+                id, caller.cabinetId(), required(input.name(), 255), optional(input.email(), 255), optional(input.phone(), 80));
         return Map.of("id", id);
     }
 
@@ -125,7 +138,7 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         manager(caller);
         int count = db.update("UPDATE clients SET name=?,email=?,phone=? WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
-                required(input.name(), 255), input.email(), input.phone(), id(rawId), caller.cabinetId());
+                required(input.name(), 255), optional(input.email(), 255), optional(input.phone(), 80), id(rawId), caller.cabinetId());
         if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
@@ -133,8 +146,9 @@ public class CaseWorkController {
     public void archiveClient(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         manager(caller);
-        db.update("UPDATE clients SET archived_at=now() WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
+        int count = db.update("UPDATE clients SET archived_at=now() WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
                 id(rawId), caller.cabinetId());
+        if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     @GetMapping({"/dossiers", "/portail/dossiers"})
@@ -254,18 +268,37 @@ public class CaseWorkController {
 
     @GetMapping("/taches")
     public List<Map<String, Object>> tasks(@AuthenticationPrincipal Jwt jwt,
-            @RequestParam(required = false) String status) {
+            @RequestParam(required = false) String status, @RequestParam(required = false) String caseId,
+            @RequestParam(defaultValue = "0") int page) {
         CaseCaller caller = caller(jwt);
-        return db.queryForList("SELECT t.id,t.case_id AS \"caseId\",t.title,t.due_at AS \"dueAt\",t.completed_at AS \"completedAt\", "
-                + "t.assignee_id AS \"assigneeId\",COALESCE(d.display_name,t.assignee_id::text) AS \"assigneeName\", "
-                + "t.priority,(t.completed_at IS NULL AND t.due_at<now()) AS overdue "
-                + "FROM case_tasks t JOIN case_records c ON c.id=t.case_id AND c.cabinet_id=t.cabinet_id "
-                + "LEFT JOIN cabinet_directory d ON d.cabinet_id=t.cabinet_id AND d.user_id=t.assignee_id "
-                + "WHERE t.cabinet_id=? AND (?='' OR (?='OPEN' AND t.completed_at IS NULL) "
-                + "OR (?='DONE' AND t.completed_at IS NOT NULL)) AND (? OR EXISTS (SELECT 1 FROM case_access_grants g WHERE g.case_id=t.case_id "
-                + "AND g.user_id=? AND g.kind='STAFF' AND g.revoked_at IS NULL)) ORDER BY t.due_at NULLS LAST LIMIT 100",
-                caller.cabinetId(), status == null ? "" : status, status, status,
-                caller.hasRole("cabinet_manager"), caller.userId());
+        if (caller.hasRole("client")) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        String state = status == null ? "" : status;
+        if (!List.of("", "OPEN", "DONE").contains(state))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut invalide");
+        UUID scopedCase = caseId == null || caseId.isBlank() ? null : id(caseId);
+        if (scopedCase != null) readable(caller, scopedCase);
+        var args = new ArrayList<Object>(List.of(caller.cabinetId(), state, state, state,
+                caller.hasRole("cabinet_manager"), caller.userId()));
+        String sql = TASK_SELECT + "WHERE t.cabinet_id=? AND (?='' OR (?='OPEN' AND t.completed_at IS NULL) "
+                + "OR (?='DONE' AND t.completed_at IS NOT NULL)) AND (? OR EXISTS (SELECT 1 FROM case_access_grants g "
+                + "WHERE g.case_id=t.case_id AND g.user_id=? AND g.kind='STAFF' AND g.revoked_at IS NULL)) ";
+        if (scopedCase != null) {
+            sql += "AND t.case_id=? ";
+            args.add(scopedCase);
+        }
+        sql += "ORDER BY t.due_at NULLS LAST,t.id LIMIT 50 OFFSET ?";
+        args.add(Math.max(0, page) * 50);
+        return db.queryForList(sql, args.toArray());
+    }
+
+    @GetMapping("/taches/{rawId}")
+    public Map<String, Object> task(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
+        CaseCaller caller = caller(jwt);
+        if (caller.hasRole("client")) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var rows = db.queryForList(TASK_SELECT + "WHERE t.id=? AND t.cabinet_id=?", id(rawId), caller.cabinetId());
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        readable(caller, (UUID) rows.getFirst().get("caseId"));
+        return rows.getFirst();
     }
 
     @PostMapping("/taches")
