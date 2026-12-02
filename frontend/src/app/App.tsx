@@ -18,6 +18,11 @@ const links = [
   ['/diagnostic', 'Diagnostic'],
 ] as const
 
+function HomeRedirect() {
+  const profile = useSyncExternalStore(subscribeToAuth, getProfile)
+  return <Navigate to={profile?.roles.includes('client') ? '/portail/dossiers' : '/tableau-de-bord'} replace />
+}
+
 function Layout() {
   const location = useLocation()
   const profile = useSyncExternalStore(subscribeToAuth, getProfile)
@@ -25,6 +30,8 @@ function Layout() {
     || location.pathname === '/diagnostic'
   if (!profile && !publicPage) return <Navigate to="/connexion" state={{ from: location.pathname + location.search }} replace />
   if (publicPage) return <main id="contenu" className="public-content" tabIndex={-1}><Outlet /></main>
+  const client = profile?.roles.includes('client') ?? false
+  if (client && location.pathname !== '/' && !location.pathname.startsWith('/portail/dossiers')) return <Navigate to="/portail/dossiers" replace />
   const currentSection = links.find(([path]) => location.pathname.startsWith(path))?.[1] ?? 'LAWFLUX'
   return (
     <div className="app-frame">
@@ -32,7 +39,8 @@ function Layout() {
       <aside className="app-sidebar">
         <Link className="brand" to="/">LAWFLUX<span>Cabinet juridique</span></Link>
         <nav aria-label="Navigation principale">
-          {links.map(([path, label]) => <NavLink key={path} to={path}>{label}</NavLink>)}
+          {links.filter(([path]) => client ? path === '/portail/dossiers' : path !== '/portail/dossiers')
+            .map(([path, label]) => <NavLink key={path} to={path}>{label}</NavLink>)}
         </nav>
         <div className="sidebar-account"><strong>{profile?.username ?? profile?.email ?? 'Mon compte'}</strong>
           <button type="button" onClick={signOut}>Se déconnecter</button></div>
@@ -49,7 +57,7 @@ export function App() {
   return useRoutes([{
     element: <Layout />,
     children: [
-      { index: true, element: <Navigate to="/tableau-de-bord" replace /> },
+      { index: true, element: <HomeRedirect /> },
       ...dossierRoutes,
       ...documentRoutes,
       { path: 'diagnostic', element: <DiagnosticPage /> },

@@ -60,6 +60,7 @@ function SharedDocuments({ caseId }: { caseId: string | undefined }) {
   }
   return <section><h2>Pièces partagées</h2>{loading && <p>Chargement…</p>}
     <Message error={error || downloadError} />
+    {!loading && !error && documents.length === 0 && <p>Aucune pièce partagée.</p>}
     <ul>{documents.map(d => <li key={d.id}>{d.name} · {d.type}{' '}
       <button onClick={() => void download(d.id, d.name)}>Télécharger</button></li>)}</ul></section>
 }
@@ -152,7 +153,7 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
   const manager = getProfile()?.roles.includes('cabinet_manager') ?? false
   const { id } = useParams()
   const navigate = useNavigate()
-  const { data, error, reload } = useLoad<Case>(id ? `${portal ? '/portail' : ''}/dossiers/${id}` : null)
+  const { data, error, loading, reload } = useLoad<Case>(id ? `${portal ? '/portail' : ''}/dossiers/${id}` : null)
   const { data: clients } = useLoad<Client[]>(!portal && manager ? '/clients' : null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -172,8 +173,8 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
   }
   return <Page title={create ? 'Nouveau dossier' : portal ? data?.title || 'Dossier' : 'Fiche dossier'}>
     <Message error={id ? error : ''} /><Message error={submitError} />
-    {portal ? <><p>{data?.description}</p><p>Statut · {data?.status}</p><SharedDocuments caseId={id} />
-      <Link to={`/portail/dossiers/${id}/commentaires`}>Commentaires</Link></> :
+    {portal ? loading ? <p>Chargement…</p> : data ? <><p>{data.description || 'Aucune description.'}</p><p>Statut · {data.status}</p><SharedDocuments caseId={id} />
+      <Link to={`/portail/dossiers/${id}/commentaires`}>Commentaires</Link></> : null :
       <>{manager ? <div className="work-detail-layout"><form onSubmit={save} className="work-form work-panel">
         <section className="work-form-section"><h2>Informations générales</h2>
           <Field label="Titre du dossier" value={title} onChange={setTitle} required />

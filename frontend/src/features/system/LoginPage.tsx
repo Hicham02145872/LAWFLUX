@@ -6,7 +6,7 @@ import { finishLogin, startLogin } from './auth'
 export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from ?? '/tableau-de-bord'
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
   return <Page title="Connexion au cabinet">
     <p>Accédez à votre espace LAWFLUX avec votre compte sécurisé.</p>
     <button type="button" onClick={() => void startLogin(from).catch(() => setError('Impossible de démarrer la connexion.'))}>Se connecter avec Keycloak</button>

@@ -55,7 +55,7 @@ function urlSafe(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-export async function startLogin(returnTo = '/tableau-de-bord') {
+export async function startLogin(returnTo = '/') {
   const verifier = urlSafe(crypto.getRandomValues(new Uint8Array(32)))
   const state = urlSafe(crypto.getRandomValues(new Uint8Array(16)))
   const challenge = urlSafe(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))))
@@ -89,9 +89,9 @@ export async function finishLogin(search: string) {
   // Chef de projet : l'API US-04 de gestion des membres pourra remplacer cet enregistrement.
   // Le répertoire du cabinet retient uniquement l'identité et le rôle du jeton signé.
   await authorizedFetch('/api/membres/moi')
-  const returnTo = sessionStorage.getItem('lawflux_return_to') ?? '/tableau-de-bord'
+  const returnTo = sessionStorage.getItem('lawflux_return_to') ?? '/'
   sessionStorage.removeItem('lawflux_return_to')
-  return returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/tableau-de-bord'
+  return returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/'
 }
 
 export function signOut() {
