@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir `http://127.0.0.1:5173`. Le proxy Vite transmet les requêtes `/api` au BFF sur `http://127.0.0.1:8080`. Pour utiliser une autre adresse, copier `.env.example` vers `.env.local` et modifier `LAWFLUX_BFF_URL`.
+Ouvrir `http://localhost:5173` pour que la redirection Keycloak corresponde à celle du client `lawflux-web`. Le proxy Vite transmet les requêtes `/api` au BFF sur `http://127.0.0.1:8080`. Pour utiliser une autre adresse pour le BFF, copier `.env.example` vers `.env.local` et modifier `LAWFLUX_BFF_URL`.
 
 La page `/diagnostic` teste le trajet React → BFF → service Dossiers. Elle fonctionne avec le backend démarré et affiche une erreur lisible lorsque le service est indisponible. `npm run build` vérifie les types et génère les fichiers dans `dist/`.
 

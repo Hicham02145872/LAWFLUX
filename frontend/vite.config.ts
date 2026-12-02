@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
-    server: { host: '127.0.0.1', proxy },
-    preview: { host: '127.0.0.1', proxy },
+    server: { host: 'localhost', proxy },
+    preview: { host: 'localhost', proxy },
   }
 })
