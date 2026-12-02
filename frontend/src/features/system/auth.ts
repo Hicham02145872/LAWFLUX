@@ -86,6 +86,9 @@ export async function finishLogin(search: string) {
   if (!identity.ok) throw new Error('Jeton refusé par LAWFLUX.')
   const user = await identity.json() as Profile
   setProfile(user)
+  // Chef de projet : l'API US-04 de gestion des membres pourra remplacer cet enregistrement.
+  // Le répertoire du cabinet retient uniquement l'identité et le rôle du jeton signé.
+  await authorizedFetch('/api/membres/moi')
   const returnTo = sessionStorage.getItem('lawflux_return_to') ?? '/tableau-de-bord'
   sessionStorage.removeItem('lawflux_return_to')
   return returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/tableau-de-bord'

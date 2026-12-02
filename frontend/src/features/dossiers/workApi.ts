@@ -1,0 +1,19 @@
+import { ApiError } from '../../shared/api'
+import { authorizedFetch } from '../system/auth'
+
+export type Client = { id: string; name: string; email: string | null; phone: string | null; archivedAt: string | null }
+export type Case = { id: string; title: string; description: string; status: string; clientId: string; createdAt: string }
+export type Task = { id: string; caseId: string; title: string; dueAt: string | null; completedAt: string | null; assigneeId: string; priority: string; overdue: boolean }
+export type Comment = { id: string; authorId: string; body: string; visibility: 'INTERNAL' | 'SHARED'; createdAt: string }
+export type History = { actorId: string; eventType: string; createdAt: string }
+
+export async function workRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await authorizedFetch(`/api${path}`, {
+    method,
+    headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) throw new ApiError(response.status, response.headers.get('X-Correlation-Id'))
+  const text = await response.text()
+  return text ? JSON.parse(text) as T : undefined as T
+}
