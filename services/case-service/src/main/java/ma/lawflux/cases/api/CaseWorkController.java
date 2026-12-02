@@ -144,11 +144,13 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         String term = "%" + (search == null ? "" : search.trim()) + "%";
         String state = status == null ? "" : status;
-        return db.queryForList("SELECT c.id,c.title,c.description,c.status,c.client_id AS \"clientId\",c.created_at AS \"createdAt\" "
-                + "FROM case_records c WHERE c.cabinet_id=? AND c.title ILIKE ? AND (?='' OR c.status=?) AND "
+        return db.queryForList("SELECT c.id,c.title,c.description,c.status,c.client_id AS \"clientId\", "
+                + "CASE WHEN ? THEN NULL ELSE cl.name END AS \"clientName\",c.created_at AS \"createdAt\" "
+                + "FROM case_records c LEFT JOIN clients cl ON cl.id=c.client_id AND cl.cabinet_id=c.cabinet_id "
+                + "WHERE c.cabinet_id=? AND c.title ILIKE ? AND (?='' OR c.status=?) AND "
                 + "( ? OR EXISTS (SELECT 1 FROM case_access_grants g WHERE g.case_id=c.id AND g.cabinet_id=c.cabinet_id "
                 + "AND g.user_id=? AND g.revoked_at IS NULL AND g.kind=?)) ORDER BY c.created_at DESC LIMIT 50 OFFSET ?",
-                caller.cabinetId(), term, state, state, caller.hasRole("cabinet_manager"), caller.userId(),
+                caller.hasRole("client"), caller.cabinetId(), term, state, state, caller.hasRole("cabinet_manager"), caller.userId(),
                 caller.hasRole("client") ? "CLIENT" : "STAFF", Math.max(0, page) * 50);
     }
 
@@ -173,8 +175,10 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         UUID caseId = id(rawId);
         readable(caller, caseId);
-        return db.queryForMap("SELECT id,title,description,status,client_id AS \"clientId\",created_at AS \"createdAt\" "
-                + "FROM case_records WHERE id=? AND cabinet_id=?", caseId, caller.cabinetId());
+        return db.queryForMap("SELECT c.id,c.title,c.description,c.status,c.client_id AS \"clientId\", "
+                + "CASE WHEN ? THEN NULL ELSE cl.name END AS \"clientName\",c.created_at AS \"createdAt\" "
+                + "FROM case_records c LEFT JOIN clients cl ON cl.id=c.client_id AND cl.cabinet_id=c.cabinet_id "
+                + "WHERE c.id=? AND c.cabinet_id=?", caller.hasRole("client"), caseId, caller.cabinetId());
     }
 
     @PutMapping("/dossiers/{rawId}")
@@ -215,8 +219,10 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         UUID caseId = id(rawId);
         readable(caller, caseId);
-        return db.queryForList("SELECT actor_id AS \"actorId\",event_type AS \"eventType\",created_at AS \"createdAt\" "
-                + "FROM case_history WHERE cabinet_id=? AND case_id=? ORDER BY created_at DESC LIMIT 50 OFFSET ?",
+        return db.queryForList("SELECT h.actor_id AS \"actorId\",COALESCE(d.display_name,h.actor_id::text) AS \"actorName\", "
+                + "h.event_type AS \"eventType\",h.created_at AS \"createdAt\" "
+                + "FROM case_history h LEFT JOIN cabinet_directory d ON d.cabinet_id=h.cabinet_id AND d.user_id=h.actor_id "
+                + "WHERE h.cabinet_id=? AND h.case_id=? ORDER BY h.created_at DESC LIMIT 50 OFFSET ?",
                 caller.cabinetId(), caseId, Math.max(0, page) * 50);
     }
 
@@ -225,8 +231,10 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         UUID caseId = id(rawId);
         readable(caller, caseId);
-        return db.queryForList("SELECT id,author_id AS \"authorId\",body,visibility,created_at AS \"createdAt\" "
-                + "FROM case_comments WHERE cabinet_id=? AND case_id=? AND (? OR visibility='SHARED') ORDER BY created_at",
+        return db.queryForList("SELECT c.id,c.author_id AS \"authorId\",COALESCE(d.display_name,c.author_id::text) AS \"authorName\", "
+                + "c.body,c.visibility,c.created_at AS \"createdAt\" "
+                + "FROM case_comments c LEFT JOIN cabinet_directory d ON d.cabinet_id=c.cabinet_id AND d.user_id=c.author_id "
+                + "WHERE c.cabinet_id=? AND c.case_id=? AND (? OR c.visibility='SHARED') ORDER BY c.created_at",
                 caller.cabinetId(), caseId, !caller.hasRole("client"));
     }
 
@@ -249,8 +257,10 @@ public class CaseWorkController {
             @RequestParam(required = false) String status) {
         CaseCaller caller = caller(jwt);
         return db.queryForList("SELECT t.id,t.case_id AS \"caseId\",t.title,t.due_at AS \"dueAt\",t.completed_at AS \"completedAt\", "
-                + "t.assignee_id AS \"assigneeId\",t.priority,(t.completed_at IS NULL AND t.due_at<now()) AS overdue "
+                + "t.assignee_id AS \"assigneeId\",COALESCE(d.display_name,t.assignee_id::text) AS \"assigneeName\", "
+                + "t.priority,(t.completed_at IS NULL AND t.due_at<now()) AS overdue "
                 + "FROM case_tasks t JOIN case_records c ON c.id=t.case_id AND c.cabinet_id=t.cabinet_id "
+                + "LEFT JOIN cabinet_directory d ON d.cabinet_id=t.cabinet_id AND d.user_id=t.assignee_id "
                 + "WHERE t.cabinet_id=? AND (?='' OR (?='OPEN' AND t.completed_at IS NULL) "
                 + "OR (?='DONE' AND t.completed_at IS NOT NULL)) AND (? OR EXISTS (SELECT 1 FROM case_access_grants g WHERE g.case_id=t.case_id "
                 + "AND g.user_id=? AND g.kind='STAFF' AND g.revoked_at IS NULL)) ORDER BY t.due_at NULLS LAST LIMIT 100",
