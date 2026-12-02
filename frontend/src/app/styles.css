@@ -52,6 +52,16 @@ button:disabled { opacity: 0.7; cursor: wait; }
 .case-access-form label { display: grid; gap: 0.25rem; }
 .case-access-form input, .case-access-form select { min-height: 44px; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.3rem; font: inherit; background: #f0f6fb; }
 .work-form { display: grid; gap: 1rem; max-width: 36rem; margin-block: 1rem; }
+.work-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem); gap: 1.2rem; align-items: start; }
+.work-detail-layout .work-form { max-width: none; margin: 0; }
+.work-panel, .work-aside { border: 1px solid var(--border); border-radius: 0.4rem; background: white; padding: 1.25rem; }
+.work-form-section { display: grid; gap: 0.9rem; padding-bottom: 1.3rem; border-bottom: 1px solid var(--border); }
+.work-form-section h2, .work-aside h2 { margin: 0; }
+.work-aside { background: #f3f8fc; }
+.work-aside strong { display: block; margin-block: 0.9rem; }
+.work-aside dl { display: grid; grid-template-columns: 1fr auto; gap: 0.7rem 1rem; margin: 0; font-size: 0.85rem; }
+.work-aside dt { color: var(--muted); }
+.work-aside dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .work-form label { display: grid; gap: 0.3rem; }
 .work-form input, .work-form select, .work-form textarea, .work-actions input, .work-actions select { min-height: 44px; padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: 0.3rem; font: inherit; background: #f0f6fb; color: #193247; }
 .work-form label, .case-access-form label { color: #38556b; font-size: 0.85rem; font-weight: 650; }
@@ -73,4 +83,5 @@ button:disabled { opacity: 0.7; cursor: wait; }
   .sidebar-account { display: none; }
   .app-content { padding: 1rem; }
   .work-table { display: block; overflow-x: auto; }
+  .work-detail-layout { grid-template-columns: 1fr; }
 }

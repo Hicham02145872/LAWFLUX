@@ -46,6 +46,8 @@ export function ClientsPage() {
   const { data, error, reload } = useLoad<Client[]>(`/clients?page=${page}`)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected = data?.find(c => c.id === selectedId) ?? data?.[0]
   async function archive(id: string) {
     setBusy(true)
     try { await workRequest(`/clients/${id}/archiver`, 'POST'); await reload() }
@@ -53,10 +55,17 @@ export function ClientsPage() {
     finally { setBusy(false) }
   }
   return <Page title="Clients"><p><Link to="/clients/nouveau">Créer un client</Link></p><Message error={error || actionError} />
-    {data === null ? <p>Chargement…</p> : <table className="work-table"><thead><tr><th>Nom</th><th>Coordonnées</th><th>État</th><th>Action</th></tr></thead>
+    {data === null ? <p>Chargement…</p> : <div className="work-detail-layout"><table className="work-table"><thead>
+      <tr><th>Nom</th><th>Coordonnées</th><th>État</th><th>Action</th></tr></thead>
       <tbody>{data.map(c => <tr key={c.id}><td><Link to={`/clients/${c.id}`}>{c.name}</Link></td>
         <td>{c.email || '—'} · {c.phone || '—'}</td><td>{c.archivedAt ? 'Archivé' : 'Actif'}</td>
-        <td>{!c.archivedAt && <button disabled={busy} onClick={() => void archive(c.id)}>Archiver</button>}</td></tr>)}</tbody></table>}
+        <td><button type="button" onClick={() => setSelectedId(c.id)}>Aperçu</button></td></tr>)}</tbody></table>
+      {selected && <aside className="work-aside" aria-label="Aperçu du client"><h2>{selected.name}</h2>
+        <dl><dt>État</dt><dd>{selected.archivedAt ? 'Archivé' : 'Actif'}</dd>
+          <dt>Courriel</dt><dd>{selected.email || '—'}</dd><dt>Téléphone</dt><dd>{selected.phone || '—'}</dd></dl>
+        <Actions><Link to={`/clients/${selected.id}`}>Ouvrir la fiche</Link>
+          {!selected.archivedAt && <button disabled={busy} onClick={() => void archive(selected.id)}>Archiver</button>}</Actions>
+      </aside>}</div>}
     <Actions><button disabled={page === 0} onClick={() => setPage(page - 1)}>Précédent</button><span>Page {page + 1}</span>
       <button disabled={!data || data.length < 50} onClick={() => setPage(page + 1)}>Suivant</button></Actions></Page>
 }
@@ -77,10 +86,20 @@ export function ClientFormPage() {
       navigate(`/clients/${id || result?.id}`)
     } catch (e) { setSubmitError(String(e)) }
   }
-  return <Page title={id ? 'Fiche client' : 'Nouveau client'}><Message error={id ? error : ''} /><Message error={submitError} />
-    <form onSubmit={save} className="work-form"><Field label="Nom" value={name} onChange={setName} required />
-      <Field label="Courriel" value={email} onChange={setEmail} /><Field label="Téléphone" value={phone} onChange={setPhone} />
-      <button>Enregistrer</button></form><p><Link to="/clients">Retour aux clients</Link></p></Page>
+  return <Page title={id ? 'Fiche client' : 'Nouveau client'}><p><Link to="/clients">Retour aux clients</Link></p>
+    <Message error={id ? error : ''} /><Message error={submitError} />
+    <div className="work-detail-layout"><form onSubmit={save} className="work-form work-panel">
+      <section className="work-form-section"><h2>Identification</h2>
+        <Field label="Nom du client" value={name} onChange={setName} required /></section>
+      <section className="work-form-section"><h2>Coordonnées</h2>
+        <Field label="Courriel" value={email} onChange={setEmail} />
+        <Field label="Téléphone" value={phone} onChange={setPhone} /></section>
+      {!data?.archivedAt && <button>Enregistrer</button>}
+    </form><aside className="work-aside" aria-label="Résumé du client">
+      <h2>Résumé du client</h2><strong>{name || 'Nouveau client'}</strong>
+      <dl><dt>État</dt><dd>{data?.archivedAt ? 'Archivé' : 'Actif'}</dd>
+        <dt>Courriel</dt><dd>{email || '—'}</dd><dt>Téléphone</dt><dd>{phone || '—'}</dd></dl>
+    </aside></div></Page>
 }
 
 export function CasesPage({ portal = false }: { portal?: boolean }) {
@@ -132,12 +151,19 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
     <Message error={id ? error : ''} /><Message error={submitError} />
     {portal ? <><p>{data?.description}</p><p>Statut · {data?.status}</p><SharedDocuments caseId={id} />
       <Link to={`/portail/dossiers/${id}/commentaires`}>Commentaires</Link></> :
-      <>{manager ? <form onSubmit={save} className="work-form"><Field label="Titre" value={title} onChange={setTitle} required />
-        <label>Client<select required value={clientId} onChange={e => setClientId(e.target.value)}><option value="">Choisir</option>
-          {clients?.filter(c => !c.archivedAt || c.id === clientId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label>Description<textarea value={description} onChange={e => setDescription(e.target.value)} /></label>
-        {id && <label>Statut<select value={status} onChange={e => setStatus(e.target.value)}><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option></select></label>}
-        <button>Enregistrer</button></form> : <><p>{data?.description}</p><p>Statut · {data?.status}</p></>}
+      <>{manager ? <div className="work-detail-layout"><form onSubmit={save} className="work-form work-panel">
+        <section className="work-form-section"><h2>Informations générales</h2>
+          <Field label="Titre du dossier" value={title} onChange={setTitle} required />
+          <label>Client<select required value={clientId} onChange={e => setClientId(e.target.value)}><option value="">Choisir</option>
+            {clients?.filter(c => !c.archivedAt || c.id === clientId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label></section>
+        <section className="work-form-section"><h2>Suivi du dossier</h2>
+          <label>Description<textarea value={description} onChange={e => setDescription(e.target.value)} /></label>
+          {id && <label>Statut<select value={status} onChange={e => setStatus(e.target.value)}><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option></select></label>}</section>
+        <button>Enregistrer</button></form><aside className="work-aside" aria-label="Résumé du dossier">
+          <h2>Résumé du dossier</h2><strong>{title || 'Nouveau dossier'}</strong>
+          <dl><dt>Client</dt><dd>{clients?.find(c => c.id === clientId)?.name ?? 'À choisir'}</dd>
+            <dt>Statut</dt><dd>{status}</dd>{id && <><dt>Référence</dt><dd>{id.slice(0, 8).toUpperCase()}</dd></>}</dl>
+        </aside></div> : <><p>{data?.description}</p><p>Statut · {data?.status}</p></>}
         {id && <Actions>{manager && <Link to={`/dossiers/${id}/acces`}>Accès</Link>}<Link to={`/dossiers/${id}/historique`}>Historique</Link>
           <Link to={`/dossiers/${id}/commentaires`}>Commentaires</Link>{manager && <button onClick={() => void archive()}>Archiver</button>}</Actions>}</>}
   </Page>
