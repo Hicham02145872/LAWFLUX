@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Page } from '../../shared/Page'
 import { useDocuments } from '../documents-facturation/documents/useDocuments'
@@ -8,13 +8,36 @@ import { workRequest, type Case, type Client, type Comment, type History, type T
 function useLoad<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
-  const reload = () => path ? workRequest<T>(path).then(setData).catch(e => setError(String(e))) : Promise.resolve()
-  useEffect(() => { void reload() }, [path])
-  return { data, error, reload }
+  const [loading, setLoading] = useState(Boolean(path))
+  const request = useRef(0)
+  const reload = async () => {
+    if (!path) return
+    const current = ++request.current
+    setLoading(true)
+    setError('')
+    try {
+      const result = await workRequest<T>(path)
+      if (current === request.current) setData(result)
+    } catch (e) {
+      if (current === request.current) setError(String(e))
+    } finally {
+      if (current === request.current) setLoading(false)
+    }
+  }
+  useEffect(() => {
+    setData(null)
+    if (path) void reload()
+    else setLoading(false)
+    return () => { request.current++ }
+  }, [path])
+  return { data, error, loading, reload }
 }
 
 function Message({ error }: { error: string }) { return error ? <p role="alert">{error}</p> : null }
 function DateText({ value }: { value: string | null }) { return value ? <>{new Date(value).toLocaleString('fr')}</> : <>—</> }
+function historyLabel(event: string) {
+  return ({ CREATED: 'Dossier créé', UPDATED: 'Dossier modifié', ARCHIVED: 'Dossier archivé' } as Record<string, string>)[event] ?? event
+}
 function Field({ label, value, onChange, required = false }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
   return <label>{label}<input value={value} required={required} onChange={e => onChange(e.target.value)} /></label>
 }
@@ -43,7 +66,7 @@ function SharedDocuments({ caseId }: { caseId: string | undefined }) {
 
 export function ClientsPage() {
   const [page, setPage] = useState(0)
-  const { data, error, reload } = useLoad<Client[]>(`/clients?page=${page}`)
+  const { data, error, loading, reload } = useLoad<Client[]>(`/clients?page=${page}`)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -55,7 +78,7 @@ export function ClientsPage() {
     finally { setBusy(false) }
   }
   return <Page title="Clients"><p><Link to="/clients/nouveau">Créer un client</Link></p><Message error={error || actionError} />
-    {data === null ? <p>Chargement…</p> : <div className="work-detail-layout"><table className="work-table"><thead>
+    {loading ? <p>Chargement…</p> : data === null ? null : data.length === 0 ? <p>Aucun client.</p> : <div className="work-detail-layout"><table className="work-table"><thead>
       <tr><th>Nom</th><th>Coordonnées</th><th>État</th><th>Action</th></tr></thead>
       <tbody>{data.map(c => <tr key={c.id}><td><Link to={`/clients/${c.id}`}>{c.name}</Link></td>
         <td>{c.email || '—'} · {c.phone || '—'}</td><td>{c.archivedAt ? 'Archivé' : 'Actif'}</td>
@@ -109,17 +132,17 @@ export function CasesPage({ portal = false }: { portal?: boolean }) {
   const status = params.get('status') ?? ''
   const page = Math.max(0, Number(params.get('page') || 0) || 0)
   const path = `${portal ? '/portail/dossiers' : '/dossiers'}?${new URLSearchParams({ search, status, page: String(page) })}`
-  const { data, error } = useLoad<Case[]>(path)
+  const { data, error, loading } = useLoad<Case[]>(path)
   return <Page title={portal ? 'Mes dossiers' : 'Dossiers'}>
     {!portal && <Actions>{manager && <Link to="/dossiers/nouveau">Créer un dossier</Link>}
       <input aria-label="Rechercher un dossier" placeholder="Rechercher" value={search} onChange={e => setParams({ search: e.target.value, status, page: '0' })} />
       <select aria-label="Statut" value={status} onChange={e => setParams({ search, status: e.target.value, page: '0' })}>
         <option value="">Tous les statuts</option><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option><option value="ARCHIVED">Archivé</option>
-      </select></Actions>}
-    <Message error={error} />{data === null ? <p>Chargement…</p> : data.length === 0 ? <p>Aucun dossier.</p> :
-      <table className="work-table"><thead><tr><th>Dossier</th><th>Référence</th><th>Statut</th><th>Ouverture</th></tr></thead>
+      </select><button type="button" onClick={() => setParams({})} disabled={!search && !status && page === 0}>Réinitialiser</button></Actions>}
+    <Message error={error} />{loading ? <p>Chargement…</p> : data === null ? null : data.length === 0 ? <p>Aucun dossier.</p> :
+      <table className="work-table"><thead><tr><th>Dossier</th>{!portal && <th>Client</th>}<th>Statut</th><th>Ouverture</th></tr></thead>
         <tbody>{data.map(c => <tr key={c.id}><td><Link to={`${portal ? '/portail' : ''}/dossiers/${c.id}`}>{c.title}</Link></td>
-          <td>{c.id.slice(0, 8).toUpperCase()}</td><td>{c.status}</td><td><DateText value={c.createdAt} /></td></tr>)}</tbody></table>}
+          {!portal && <td>{c.clientName || '—'}</td>}<td>{c.status}</td><td><DateText value={c.createdAt} /></td></tr>)}</tbody></table>}
     <Actions><button disabled={page === 0} onClick={() => setParams({ search, status, page: String(page - 1) })}>Précédent</button>
       <span>Page {page + 1}</span><button disabled={!data || data.length < 50} onClick={() => setParams({ search, status, page: String(page + 1) })}>Suivant</button></Actions>
   </Page>
@@ -161,7 +184,7 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
           {id && <label>Statut<select value={status} onChange={e => setStatus(e.target.value)}><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option></select></label>}</section>
         <button>Enregistrer</button></form><aside className="work-aside" aria-label="Résumé du dossier">
           <h2>Résumé du dossier</h2><strong>{title || 'Nouveau dossier'}</strong>
-          <dl><dt>Client</dt><dd>{clients?.find(c => c.id === clientId)?.name ?? 'À choisir'}</dd>
+          <dl><dt>Client</dt><dd>{clients?.find(c => c.id === clientId)?.name ?? data?.clientName ?? 'À choisir'}</dd>
             <dt>Statut</dt><dd>{status}</dd>{id && <><dt>Référence</dt><dd>{id.slice(0, 8).toUpperCase()}</dd></>}</dl>
         </aside></div> : <><p>{data?.description}</p><p>Statut · {data?.status}</p></>}
         {id && <Actions>{manager && <Link to={`/dossiers/${id}/acces`}>Accès</Link>}<Link to={`/dossiers/${id}/historique`}>Historique</Link>
@@ -172,16 +195,17 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
 export function HistoryPage() {
   const { id } = useParams()
   const [page, setPage] = useState(0)
-  const { data, error } = useLoad<History[]>(`/dossiers/${id}/historique?page=${page}`)
-  return <Page title="Historique du dossier"><Message error={error} /><ul>{data?.map((item, i) => <li key={i}>
-    {item.eventType} · <DateText value={item.createdAt} /> · {item.actorId}</li>)}</ul>
+  const { data, error, loading } = useLoad<History[]>(`/dossiers/${id}/historique?page=${page}`)
+  return <Page title="Historique du dossier"><Message error={error} />{loading && <p>Chargement…</p>}
+    {!loading && data?.length === 0 && <p>Aucun événement.</p>}<ul>{data?.map((item, i) => <li key={i}>
+    {historyLabel(item.eventType)} · <DateText value={item.createdAt} /> · {item.actorName}</li>)}</ul>
     <Actions><button disabled={page === 0} onClick={() => setPage(page - 1)}>Précédent</button><span>Page {page + 1}</span>
       <button disabled={!data || data.length < 50} onClick={() => setPage(page + 1)}>Suivant</button></Actions></Page>
 }
 
 export function CommentsPage({ portal = false }: { portal?: boolean }) {
   const { id } = useParams()
-  const { data, error, reload } = useLoad<Comment[]>(`/dossiers/${id}/commentaires`)
+  const { data, error, loading, reload } = useLoad<Comment[]>(`/dossiers/${id}/commentaires`)
   const [body, setBody] = useState('')
   const [visibility, setVisibility] = useState<'INTERNAL' | 'SHARED'>('SHARED')
   const [submitError, setSubmitError] = useState('')
@@ -190,8 +214,9 @@ export function CommentsPage({ portal = false }: { portal?: boolean }) {
     try { await workRequest(`/dossiers/${id}/commentaires`, 'POST', { body, visibility }); setBody(''); await reload() }
     catch (e) { setSubmitError(String(e)) }
   }
-  return <Page title="Commentaires"><Message error={error || submitError} />
-    <ul>{data?.map(c => <li key={c.id}>{c.body} · {c.authorId} · <DateText value={c.createdAt} /> · {c.visibility}</li>)}</ul>
+  return <Page title="Commentaires"><Message error={error || submitError} />{loading && <p>Chargement…</p>}
+    {!loading && data?.length === 0 && <p>Aucun commentaire.</p>}
+    <ul>{data?.map(c => <li key={c.id}>{c.body} · {c.authorName} · <DateText value={c.createdAt} /> · <span className="work-badge">{c.visibility === 'INTERNAL' ? 'Interne' : 'Partagé'}</span></li>)}</ul>
     <form onSubmit={send} className="work-form"><label>Commentaire<textarea required value={body} onChange={e => setBody(e.target.value)} /></label>
       {!portal && <label>Visibilité<select value={visibility} onChange={e => setVisibility(e.target.value as 'INTERNAL' | 'SHARED')}>
         <option value="SHARED">Partagé avec le client</option><option value="INTERNAL">Interne</option></select></label>}
@@ -199,7 +224,7 @@ export function CommentsPage({ portal = false }: { portal?: boolean }) {
 }
 
 export function TasksPage() {
-  const { data, error, reload } = useLoad<Task[]>('/taches')
+  const { data, error, loading, reload } = useLoad<Task[]>('/taches')
   const [submitError, setSubmitError] = useState('')
   async function complete(id: string) {
     try { await workRequest(`/taches/${id}/terminer`, 'POST'); await reload() } catch (e) { setSubmitError(String(e)) }
@@ -208,7 +233,8 @@ export function TasksPage() {
     try { await workRequest(`/taches/${id}`, 'DELETE'); await reload() } catch (e) { setSubmitError(String(e)) }
   }
   return <Page title="Tâches"><Link to="/taches/nouvelle">Créer une tâche</Link><Message error={error || submitError} />
-    <ul>{data?.map(t => <li key={t.id}>{t.title} · <Link to={`/dossiers/${t.caseId}`}>Dossier</Link> · {t.assigneeId} · {t.priority} · <DateText value={t.dueAt} /> · {t.completedAt ? 'Terminée' : t.overdue ? 'En retard' : 'À faire'}{' '}
+    {loading && <p>Chargement…</p>}{!loading && data?.length === 0 && <p>Aucune tâche.</p>}
+    <ul>{data?.map(t => <li key={t.id}>{t.title} · <Link to={`/dossiers/${t.caseId}`}>Dossier</Link> · {t.assigneeName} · {t.priority} · <DateText value={t.dueAt} /> · <span className="work-badge">{t.completedAt ? 'Terminée' : t.overdue ? 'En retard' : 'À faire'}</span>{' '}
       {!t.completedAt && <button onClick={() => void complete(t.id)}>Terminer</button>}{' '}
       <Link to={`/taches/${t.id}`}>Modifier</Link>{' '}<button onClick={() => void remove(t.id)}>Supprimer</button></li>)}</ul></Page>
 }
@@ -259,5 +285,6 @@ export function DashboardPage() {
   return <Page title="Tableau de bord"><Message error={error} /><div className="dashboard-cards">
     <Link to="/dossiers">Dossiers · {data?.casesByStatus.map(s => `${s.status} ${s.total}`).join(' · ') ?? '…'}</Link>
     <Link to="/taches">Tâches en retard · {data?.overdueTasks ?? '…'}</Link>
-    <p>Heures · Indisponible</p><p>Impayés · Indisponible</p></div></Page>
+    <div>Heures · Indisponible<br /><Link to="/temps">Voir les temps</Link></div>
+    <div>Impayés · Indisponible<br /><Link to="/factures">Voir les factures</Link></div></div></Page>
 }

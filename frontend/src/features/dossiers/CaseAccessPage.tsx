@@ -71,7 +71,7 @@ export function CaseAccessPage() {
     <h2>Personnes autorisées</h2>
     {loading ? <p>Chargement…</p> : grants.length === 0 ? <p>Aucun accès attribué.</p> :
       <ul>{grants.map(grant => <li key={`${grant.kind}-${grant.userId}`}>
-        {grant.userId} · {grant.kind === 'STAFF' ? 'Équipe' : 'Client'} · depuis le {new Date(grant.grantedAt).toLocaleDateString('fr')}{' '}
+        {candidates.find(candidate => candidate.userId === grant.userId)?.displayName ?? grant.userId} · {grant.kind === 'STAFF' ? 'Équipe' : 'Client'} · depuis le {new Date(grant.grantedAt).toLocaleDateString('fr')}{' '}
         <button type="button" disabled={busy} onClick={() => remove(grant)}>Retirer l’accès</button>
       </li>)}</ul>}
     <h2>Attribuer un accès</h2>

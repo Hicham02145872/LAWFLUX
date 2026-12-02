@@ -2,10 +2,10 @@ import { ApiError } from '../../shared/api'
 import { authorizedFetch } from '../system/auth'
 
 export type Client = { id: string; name: string; email: string | null; phone: string | null; archivedAt: string | null }
-export type Case = { id: string; title: string; description: string; status: string; clientId: string; createdAt: string }
-export type Task = { id: string; caseId: string; title: string; dueAt: string | null; completedAt: string | null; assigneeId: string; priority: string; overdue: boolean }
-export type Comment = { id: string; authorId: string; body: string; visibility: 'INTERNAL' | 'SHARED'; createdAt: string }
-export type History = { actorId: string; eventType: string; createdAt: string }
+export type Case = { id: string; title: string; description: string; status: string; clientId: string; clientName: string | null; createdAt: string }
+export type Task = { id: string; caseId: string; title: string; dueAt: string | null; completedAt: string | null; assigneeId: string; assigneeName: string; priority: string; overdue: boolean }
+export type Comment = { id: string; authorId: string; authorName: string; body: string; visibility: 'INTERNAL' | 'SHARED'; createdAt: string }
+export type History = { actorId: string; actorName: string; eventType: string; createdAt: string }
 
 export async function workRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await authorizedFetch(`/api${path}`, {
