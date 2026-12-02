@@ -98,7 +98,9 @@ export function CasesPage({ portal = false }: { portal?: boolean }) {
         <option value="">Tous les statuts</option><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option><option value="ARCHIVED">Archivé</option>
       </select></Actions>}
     <Message error={error} />{data === null ? <p>Chargement…</p> : data.length === 0 ? <p>Aucun dossier.</p> :
-      <ul>{data.map(c => <li key={c.id}><Link to={`${portal ? '/portail' : ''}/dossiers/${c.id}`}>{c.title}</Link> · {c.status}</li>)}</ul>}
+      <table className="work-table"><thead><tr><th>Dossier</th><th>Référence</th><th>Statut</th><th>Ouverture</th></tr></thead>
+        <tbody>{data.map(c => <tr key={c.id}><td><Link to={`${portal ? '/portail' : ''}/dossiers/${c.id}`}>{c.title}</Link></td>
+          <td>{c.id.slice(0, 8).toUpperCase()}</td><td>{c.status}</td><td><DateText value={c.createdAt} /></td></tr>)}</tbody></table>}
     <Actions><button disabled={page === 0} onClick={() => setParams({ search, status, page: String(page - 1) })}>Précédent</button>
       <span>Page {page + 1}</span><button disabled={!data || data.length < 50} onClick={() => setParams({ search, status, page: String(page + 1) })}>Suivant</button></Actions>
   </Page>

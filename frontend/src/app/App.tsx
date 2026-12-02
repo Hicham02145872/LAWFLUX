@@ -24,22 +24,24 @@ function Layout() {
   const publicPage = location.pathname === '/connexion' || location.pathname === '/connexion/retour'
     || location.pathname === '/diagnostic'
   if (!profile && !publicPage) return <Navigate to="/connexion" state={{ from: location.pathname + location.search }} replace />
+  if (publicPage) return <main id="contenu" className="public-content" tabIndex={-1}><Outlet /></main>
+  const currentSection = links.find(([path]) => location.pathname.startsWith(path))?.[1] ?? 'LAWFLUX'
   return (
-    <>
+    <div className="app-frame">
       <a className="skip-link" href="#contenu">Aller au contenu</a>
-      <header>
-        <div className="shell">
-          <Link className="brand" to="/">LAWFLUX</Link>
-          <nav aria-label="Navigation principale">
-            {links.map(([path, label]) => <NavLink key={path} to={path}>{label}</NavLink>)}
-          </nav>
-          {profile && <button type="button" onClick={signOut}>Se déconnecter</button>}
-        </div>
-      </header>
-      <main id="contenu" className="shell" tabIndex={-1}>
-        <Outlet />
-      </main>
-    </>
+      <aside className="app-sidebar">
+        <Link className="brand" to="/">LAWFLUX<span>Cabinet juridique</span></Link>
+        <nav aria-label="Navigation principale">
+          {links.map(([path, label]) => <NavLink key={path} to={path}>{label}</NavLink>)}
+        </nav>
+        <div className="sidebar-account"><strong>{profile?.username ?? profile?.email ?? 'Mon compte'}</strong>
+          <button type="button" onClick={signOut}>Se déconnecter</button></div>
+      </aside>
+      <div className="app-workspace">
+        <header className="app-topbar"><span>{currentSection}</span><span>{profile?.username ?? profile?.email}</span></header>
+        <main id="contenu" className="app-content" tabIndex={-1}><Outlet /></main>
+      </div>
+    </div>
   )
 }
 
