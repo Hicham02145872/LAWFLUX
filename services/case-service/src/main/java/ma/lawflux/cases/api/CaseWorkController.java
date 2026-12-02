@@ -231,6 +231,7 @@ public class CaseWorkController {
     public List<Map<String, Object>> history(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId,
             @RequestParam(defaultValue = "0") int page) {
         CaseCaller caller = caller(jwt);
+        if (caller.hasRole("client")) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         UUID caseId = id(rawId);
         readable(caller, caseId);
         return db.queryForList("SELECT h.actor_id AS \"actorId\",COALESCE(d.display_name,h.actor_id::text) AS \"actorName\", "

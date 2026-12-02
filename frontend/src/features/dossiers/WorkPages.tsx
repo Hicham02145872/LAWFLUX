@@ -36,7 +36,10 @@ function useLoad<T>(path: string | null) {
 function Message({ error }: { error: string }) { return error ? <p role="alert">{error}</p> : null }
 function DateText({ value }: { value: string | null }) { return value ? <>{new Date(value).toLocaleString('fr')}</> : <>—</> }
 function historyLabel(event: string) {
-  return ({ CREATED: 'Dossier créé', UPDATED: 'Dossier modifié', ARCHIVED: 'Dossier archivé' } as Record<string, string>)[event] ?? event
+  return ({ CREATED: 'Dossier créé', UPDATED: 'Dossier modifié', ARCHIVED: 'Dossier archivé',
+    STAFF_ASSIGNED: 'Membre affecté', STAFF_REMOVED: 'Membre retiré',
+    CLIENT_ACCESS_GRANTED: 'Accès client autorisé', CLIENT_ACCESS_REVOKED: 'Accès client retiré',
+  } as Record<string, string>)[event] ?? event
 }
 function priorityLabel(priority: string) {
   return ({ LOW: 'Basse', NORMAL: 'Normale', HIGH: 'Haute' } as Record<string, string>)[priority] ?? priority
