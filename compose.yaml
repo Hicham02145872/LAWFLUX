@@ -220,7 +220,7 @@ services:
       retries: 10
   discovery-service:
     profiles: ["apps"]
-    image: hashicorp/consul:1.21.5
+    image: hashicorp/consul:1.21.5-ubi
     command: ["agent", "-dev", "-client=0.0.0.0", "-dns-port=8600"]
     networks:
       default:
