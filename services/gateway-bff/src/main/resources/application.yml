@@ -51,4 +51,5 @@ server:
   address: ${HTTP_ADDRESS:127.0.0.1}
 
 lawflux:
+  case-work-url: ${CASE_WORK_URL:http://localhost:8082}
   scaffold-events-enabled: ${SCAFFOLD_EVENTS_ENABLED:false}

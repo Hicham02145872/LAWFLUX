@@ -56,6 +56,7 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/lawflux/protocol/openid-connect/certs
       IDENTITY_GRPC_ADDRESS: load-balancer:9101
       CASES_GRPC_ADDRESS: load-balancer:9102
+      CASE_WORK_URL: http://case-service:8082
       DOCUMENTS_GRPC_ADDRESS: load-balancer:9103
       BILLING_GRPC_ADDRESS: load-balancer:9104
       SCAFFOLD_EVENTS_ENABLED: ${SCAFFOLD_EVENTS_ENABLED:-false}
@@ -119,7 +120,7 @@ services:
       CASES_ACCESS_ENABLED: "true"
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/lawflux
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/lawflux/protocol/openid-connect/certs
-    expose: ["9092"]
+    expose: ["9092", "8082"]
     depends_on:
       postgres:
         condition: service_healthy

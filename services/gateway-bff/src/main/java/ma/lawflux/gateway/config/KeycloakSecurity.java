@@ -13,13 +13,15 @@ public class KeycloakSecurity {
     @Bean
     @Order(1)
     SecurityFilterChain authApi(HttpSecurity http) throws Exception {
-        return http.securityMatcher("/api/auth/**", "/api/documents/**",
+        return http.securityMatcher("/api/auth/**", "/api/documents/**", "/api/clients", "/api/clients/**",
+                "/api/dossiers", "/api/dossiers/**", "/api/membres/**", "/api/taches", "/api/taches/**", "/api/portail/**", "/api/tableau-de-bord",
                 "/api/dossiers/*/documents", "/api/dossiers/*/acces", "/api/dossiers/*/acces/*")
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET, "/api/auth/me")
                         .authenticated()
-                        .requestMatchers("/api/documents/**", "/api/dossiers/*/documents",
+                        .requestMatchers("/api/clients", "/api/clients/**", "/api/dossiers", "/api/dossiers/**", "/api/membres/**", "/api/taches", "/api/taches/**",
+                                "/api/portail/**", "/api/tableau-de-bord", "/api/documents/**", "/api/dossiers/*/documents",
                                 "/api/dossiers/*/acces", "/api/dossiers/*/acces/*")
                         .authenticated().anyRequest().denyAll())
                 .oauth2ResourceServer(o -> o.jwt(jwt -> {}))
