@@ -4,7 +4,7 @@ import { Page } from '../../shared/Page'
 import { grantCaseAccess, listCaseGrants, revokeCaseAccess, type CaseAccessKind, type CaseGrant } from './caseAccessApi'
 import { workRequest } from './workApi'
 
-type Candidate = { userId: string; displayName: string; role: 'lawyer' | 'client' }
+type Candidate = { userId: string; displayName: string; role: 'lawyer' | 'assistant' | 'client' }
 
 export function CaseAccessPage() {
   const { id } = useParams()
@@ -14,12 +14,16 @@ export function CaseAccessPage() {
   const [kind, setKind] = useState<CaseAccessKind>('STAFF')
   const [shareWithClient, setShareWithClient] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [candidatesLoading, setCandidatesLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [candidatesError, setCandidatesError] = useState('')
 
   useEffect(() => {
     if (!id) return
     const controller = new AbortController()
+    setGrants([])
+    setError('')
     setLoading(true)
     listCaseGrants(id, controller.signal)
       .then(setGrants)
@@ -30,8 +34,15 @@ export function CaseAccessPage() {
 
   useEffect(() => {
     if (!id) return
+    let active = true
+    setCandidates([])
+    setCandidatesError('')
+    setCandidatesLoading(true)
     workRequest<Candidate[]>(`/dossiers/${encodeURIComponent(id)}/candidats`)
-      .then(setCandidates).catch(e => setError(String(e)))
+      .then(items => { if (active) setCandidates(items) })
+      .catch(e => { if (active) setCandidatesError(String(e)) })
+      .finally(() => { if (active) setCandidatesLoading(false) })
+    return () => { active = false }
   }, [id])
 
   async function add(event: FormEvent<HTMLFormElement>) {
@@ -75,6 +86,10 @@ export function CaseAccessPage() {
         <button type="button" disabled={busy} onClick={() => remove(grant)}>Retirer l’accès</button>
       </li>)}</ul>}
     <h2>Attribuer un accès</h2>
+    {candidatesLoading && <p>Chargement des personnes…</p>}
+    {candidatesError && <p role="alert">{candidatesError}</p>}
+    {!candidatesLoading && !candidatesError && candidates.filter(c => kind === 'CLIENT' ? c.role === 'client' : c.role !== 'client').length === 0
+      && <p>Aucune personne disponible pour ce type d’accès.</p>}
     <form onSubmit={add} className="case-access-form">
       <label>Type d’accès
         <select value={kind} onChange={event => { setKind(event.target.value as CaseAccessKind); setUserId('') }}>
@@ -84,13 +99,13 @@ export function CaseAccessPage() {
       <label>Personne
         <select required value={userId} onChange={event => setUserId(event.target.value)}>
           <option value="">Choisir</option>
-          {candidates.filter(c => c.role === (kind === 'CLIENT' ? 'client' : 'lawyer'))
-            .map(c => <option key={c.userId} value={c.userId}>{c.displayName}</option>)}
+          {candidates.filter(c => kind === 'CLIENT' ? c.role === 'client' : c.role !== 'client')
+            .map(c => <option key={c.userId} value={c.userId}>{c.displayName}{c.role === 'assistant' ? ' · Assistant' : ''}</option>)}
         </select>
       </label>
       {kind === 'CLIENT' && <label><input type="checkbox" checked={shareWithClient}
         onChange={event => setShareWithClient(event.target.checked)} /> Autoriser explicitement ce client à consulter le dossier</label>}
-      <button disabled={busy || loading}>Attribuer</button>
+      <button disabled={busy || loading || candidatesLoading || !!candidatesError || !userId || (kind === 'CLIENT' && !shareWithClient)}>Attribuer</button>
     </form>
   </Page>
 }
