@@ -27,6 +27,7 @@ class CaseWorkProxy {
     @RequestMapping({"/api/clients", "/api/clients/{id}", "/api/clients/{id}/archiver",
             "/api/dossiers", "/api/dossiers/{id}", "/api/dossiers/{id}/archiver",
             "/api/dossiers/{id}/historique", "/api/dossiers/{id}/commentaires", "/api/dossiers/{id}/candidats",
+            "/api/dossiers/{id}/responsables",
             "/api/membres/moi",
             "/api/taches", "/api/taches/{id}", "/api/taches/{id}/terminer", "/api/taches/{id}/rouvrir",
             "/api/portail/dossiers", "/api/portail/dossiers/{id}",

@@ -40,6 +40,9 @@ function historyLabel(event: string) {
   return ({ CREATED: 'Dossier créé', UPDATED: 'Dossier modifié', ARCHIVED: 'Dossier archivé',
     STAFF_ASSIGNED: 'Membre affecté', STAFF_REMOVED: 'Membre retiré',
     CLIENT_ACCESS_GRANTED: 'Accès client autorisé', CLIENT_ACCESS_REVOKED: 'Accès client retiré',
+    TASK_CREATED: 'Tâche créée', TASK_UPDATED: 'Tâche modifiée', TASK_COMPLETED: 'Tâche terminée',
+    TASK_REOPENED: 'Tâche rouverte', TASK_DELETED: 'Tâche supprimée',
+    INTERNAL_COMMENT_ADDED: 'Note interne ajoutée', SHARED_COMMENT_ADDED: 'Commentaire partagé ajouté',
   } as Record<string, string>)[event] ?? event
 }
 function priorityLabel(priority: string) {
@@ -330,6 +333,7 @@ export function HistoryPage() {
 
 export function CommentsPage({ portal = false }: { portal?: boolean }) {
   const { id } = useParams()
+  const { data: caseDetails } = useLoad<Case>(id ? `${portal ? '/portail' : ''}/dossiers/${id}` : null)
   const { data, error, loading, reload } = useLoad<Comment[]>(`/dossiers/${id}/commentaires`)
   const [body, setBody] = useState('')
   const [visibility, setVisibility] = useState<'INTERNAL' | 'SHARED'>('SHARED')
@@ -346,11 +350,11 @@ export function CommentsPage({ portal = false }: { portal?: boolean }) {
       <ul className="fatima-comment-list">{data?.map(c => <li key={c.id} className={c.visibility === 'INTERNAL' ? 'is-internal' : ''}>
         <div className="fatima-comment-meta"><span className="fatima-initials">{c.authorName.slice(0, 2).toUpperCase()}</span><strong>{c.authorName}</strong>
           <small><DateText value={c.createdAt} /></small><span className="work-badge">{c.visibility === 'INTERNAL' ? 'Interne' : 'Partagé'}</span></div><p>{c.body}</p></li>)}</ul></section>
-      <form onSubmit={send} className="work-form work-panel fatima-comment-form"><h2>Rédiger un message</h2>
+      {caseDetails?.status === 'ARCHIVED' ? <p>Ce dossier est archivé. Les échanges restent consultables en lecture seule.</p> : <form onSubmit={send} className="work-form work-panel fatima-comment-form"><h2>Rédiger un message</h2>
         {!portal && <label>Visibilité<select value={visibility} onChange={e => setVisibility(e.target.value as 'INTERNAL' | 'SHARED')}>
           <option value="SHARED">Partagé avec le client</option><option value="INTERNAL">Interne au cabinet</option></select></label>}
         <label>Commentaire<textarea required maxLength={5000} value={body} onChange={e => setBody(e.target.value)} placeholder="Saisissez votre message…" /></label>
-        <button>{portal ? 'Envoyer au cabinet' : 'Publier le commentaire'}</button></form></div>
+        <button>{portal ? 'Envoyer au cabinet' : 'Publier le commentaire'}</button></form>}</div>
       <aside className="fatima-side-column"><div className="fatima-info-panel"><h2>Visibilité des messages</h2>
         <p>{portal ? 'Seuls les commentaires partagés avec vous sont affichés ici.' : 'Les notes internes restent réservées au cabinet. Les messages partagés sont visibles par les clients autorisés.'}</p></div></aside></div></Page>
 }
@@ -389,8 +393,8 @@ export function TasksPage() {
       <h2><Link to={`/taches/${t.id}`}>{t.title}</Link></h2>{t.description && <p>{t.description}</p>}
       <p><Link to={`/dossiers/${t.caseId}`}>Voir le dossier</Link> · {t.assigneeName} · Priorité {priorityLabel(t.priority)}</p>
       <div className="fatima-task-card-foot"><span>Échéance · <DateText value={t.dueAt} /></span><div>
-        {t.completedAt ? <button onClick={() => void reopen(t.id)}>Rouvrir</button> : <button onClick={() => void complete(t.id)}>Terminer</button>}{' '}
-        <Link to={`/taches/${t.id}`}>Modifier</Link>{' '}<button className="fatima-quiet-button" onClick={() => void remove(t.id)}>Supprimer</button></div></div>
+        {t.caseStatus !== 'ARCHIVED' && <>{t.completedAt ? <button onClick={() => void reopen(t.id)}>Rouvrir</button> : <button onClick={() => void complete(t.id)}>Terminer</button>}{' '}
+        <Link to={`/taches/${t.id}`}>Modifier</Link>{' '}<button className="fatima-quiet-button" onClick={() => void remove(t.id)}>Supprimer</button></>}</div></div>
       </article>)}</div><aside className="fatima-side-column"><div className="fatima-info-panel"><h2>Suivi des diligences</h2>
         <p>Les tâches affichées respectent vos accès aux dossiers. Filtrez par état ou priorité pour retrouver une diligence.</p>
         <Link to="/taches/nouvelle">Créer une tâche →</Link></div></aside></div>
@@ -407,7 +411,7 @@ export function NewTaskPage() {
   const [caseId, setCaseId] = useState(params.get('caseId') ?? '')
   const { data: selectedCase } = useLoad<Case>(caseId && !cases?.some(c => c.id === caseId) ? `/dossiers/${caseId}` : null)
   const { data: candidates, error: candidatesError } = useLoad<{ userId: string; displayName: string; role: string }[]>(
-    caseId ? `/dossiers/${caseId}/candidats` : null)
+    caseId ? `/dossiers/${caseId}/responsables` : null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dueAt, setDueAt] = useState('')
@@ -417,7 +421,10 @@ export function NewTaskPage() {
   useEffect(() => {
     if (task) {
       setCaseId(task.caseId); setTitle(task.title); setDescription(task.description); setAssigneeId(task.assigneeId); setPriority(task.priority)
-      setDueAt(task.dueAt ? task.dueAt.slice(0, 16) : '')
+      if (task.dueAt) {
+        const date = new Date(task.dueAt)
+        setDueAt(new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16))
+      } else setDueAt('')
     }
   }, [task])
   async function save(e: FormEvent) {
@@ -427,14 +434,22 @@ export function NewTaskPage() {
     catch (e) { setError(String(e)) }
   }
   const caseLabel = cases?.find(c => c.id === caseId)?.title ?? selectedCase?.title ?? 'Choisissez un dossier'
+  const caseArchived = task?.caseStatus === 'ARCHIVED' || cases?.find(c => c.id === caseId)?.status === 'ARCHIVED' || selectedCase?.status === 'ARCHIVED'
   return <Page title={id ? 'Modifier la diligence' : 'Créer une nouvelle diligence / tâche'}><div className="fatima-page-intro"><p>Associez la tâche à un dossier, attribuez-la et précisez sa priorité et son échéance.</p>
       <Link to="/taches">Retour aux tâches</Link></div><Message error={loadError || casesError || candidatesError || error} />
-    {id && loading ? <p>Chargement…</p> : id && !task ? null : <div className="work-detail-layout"><form onSubmit={save} className="work-form work-panel">
+    {!id && caseArchived && <p role="alert">Ce dossier est archivé. Choisissez un dossier actif pour créer une tâche.</p>}
+    {caseId && candidates?.length === 0 && !caseArchived && <p>Aucun responsable n’est affecté à ce dossier. {getProfile()?.roles.includes('cabinet_manager') &&
+      <Link to={`/dossiers/${caseId}/acces`}>Attribuer un accès →</Link>}</p>}
+    {id && loading ? <p>Chargement…</p> : id && !task ? null : id && caseArchived ? <section className="fatima-info-panel">
+      <h2>{task?.title}</h2><p>Ce dossier est archivé. La tâche reste consultable en lecture seule.</p>
+      <p>Responsable : {task?.assigneeName} · Priorité : {priorityLabel(task?.priority ?? '')}</p>
+      <p>Échéance : <DateText value={task?.dueAt ?? null} /></p><p>{task?.description}</p>
+    </section> : <div className="work-detail-layout"><form onSubmit={save} className="work-form work-panel">
       <section className="work-form-section"><h2>01 · Définition de la tâche & dossier lié</h2>
         <Field label="Objet de la diligence" value={title} onChange={setTitle} required maxLength={255} />
         <label>Dossier judiciaire rattaché<select required disabled={!!id} value={caseId} onChange={e => { setCaseId(e.target.value); setAssigneeId('') }}><option value="">Choisir un dossier</option>
-          {cases?.map(c => <option value={c.id} key={c.id}>{c.title}</option>)}
-          {selectedCase && !cases?.some(c => c.id === selectedCase.id) && <option value={selectedCase.id}>{selectedCase.title}</option>}</select></label></section>
+          {cases?.filter(c => c.status !== 'ARCHIVED').map(c => <option value={c.id} key={c.id}>{c.title}</option>)}
+          {selectedCase && selectedCase.status !== 'ARCHIVED' && !cases?.some(c => c.id === selectedCase.id) && <option value={selectedCase.id}>{selectedCase.title}</option>}</select></label></section>
       <section className="work-form-section"><h2>02 · Attribution & échéance</h2>
         <label>Responsable<select required value={assigneeId} onChange={e => setAssigneeId(e.target.value)}>
           <option value="">Choisir un responsable</option>{candidates?.filter(c => c.role === 'lawyer' || c.role === 'assistant').map(c =>
@@ -443,7 +458,7 @@ export function NewTaskPage() {
         <label>Échéance<input type="datetime-local" value={dueAt} onChange={e => setDueAt(e.target.value)} /></label></section>
       <section className="work-form-section"><h2>03 · Consignes détaillées</h2><label>Instructions et pièces attendues
         <textarea maxLength={5000} value={description} onChange={e => setDescription(e.target.value)} placeholder="Décrivez le travail à réaliser…" /></label></section>
-      <div className="fatima-form-actions"><Link to="/taches">Annuler</Link><button>Enregistrer la tâche</button></div></form>
+      <div className="fatima-form-actions"><Link to="/taches">Annuler</Link><button disabled={!!caseArchived || !candidates || candidates.length === 0}>Enregistrer la tâche</button></div></form>
       <aside className="work-aside fatima-preview" aria-label="Résumé de la tâche"><span className="fatima-eyebrow">Dossier de rattachement</span><h2>{caseLabel}</h2>
         <dl><dt>Responsable</dt><dd>{candidates?.find(c => c.userId === assigneeId)?.displayName ?? 'À choisir'}</dd>
           <dt>Priorité</dt><dd>{priorityLabel(priority)}</dd><dt>Échéance</dt><dd>{dueAt ? new Date(dueAt).toLocaleString('fr') : 'Non définie'}</dd></dl></aside></div>}</Page>
