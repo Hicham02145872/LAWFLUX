@@ -28,7 +28,8 @@ class CaseWorkProxy {
             "/api/dossiers", "/api/dossiers/{id}", "/api/dossiers/{id}/archiver",
             "/api/dossiers/{id}/historique", "/api/dossiers/{id}/commentaires", "/api/dossiers/{id}/candidats",
             "/api/membres/moi",
-            "/api/taches", "/api/taches/{id}", "/api/taches/{id}/terminer", "/api/portail/dossiers", "/api/portail/dossiers/{id}",
+            "/api/taches", "/api/taches/{id}", "/api/taches/{id}/terminer", "/api/taches/{id}/rouvrir",
+            "/api/portail/dossiers", "/api/portail/dossiers/{id}",
             "/api/tableau-de-bord"})
     ResponseEntity<String> forward(HttpServletRequest request, @AuthenticationPrincipal Jwt jwt) throws Exception {
         String path = request.getRequestURI().substring("/api".length());

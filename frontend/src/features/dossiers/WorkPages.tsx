@@ -227,7 +227,7 @@ export function CasesPage({ portal = false }: { portal?: boolean }) {
           <div><span>Ouverts</span><strong>{loading ? '…' : data?.filter(c => c.status === 'OPEN').length ?? '—'}</strong></div>
           <div><span>En cours</span><strong>{loading ? '…' : data?.filter(c => c.status === 'IN_PROGRESS').length ?? '—'}</strong></div>
           <div><span>Clos / archivés</span><strong>{loading ? '…' : data?.filter(c => c.status === 'CLOSED' || c.status === 'ARCHIVED').length ?? '—'}</strong></div></div></>}
-    <div className="fatima-filterbar"><input aria-label="Rechercher un dossier" type="search" placeholder="Rechercher par intitulé…" value={search} onChange={e => setParams({ search: e.target.value, status, page: '0' })} />
+    <div className="fatima-filterbar"><input aria-label="Rechercher un dossier" type="search" placeholder={portal ? 'Rechercher un dossier…' : 'Rechercher par titre, client ou référence…'} value={search} onChange={e => setParams({ search: e.target.value, status, page: '0' })} />
       <select aria-label="Statut" value={status} onChange={e => setParams({ search, status: e.target.value, page: '0' })}>
         <option value="">Tous les statuts</option><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option><option value="ARCHIVED">Archivé</option></select>
       <button type="button" className="fatima-quiet-button" onClick={() => setParams({})} disabled={!search && !status && page === 0}>Effacer</button></div>
@@ -252,10 +252,11 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
   const { data, error, loading, reload } = useLoad<Case>(id ? `${portal ? '/portail' : ''}/dossiers/${id}` : null)
   const { data: clients } = useLoad<Client[]>(!portal && manager ? '/clients' : null)
   const initialClientId = create ? searchParams.get('clientId') ?? '' : ''
-  const { data: selectedClient } = useLoad<Client>(initialClientId && !clients?.some(c => c.id === initialClientId) ? `/clients/${initialClientId}` : null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [clientId, setClientId] = useState(initialClientId)
+  const { data: selectedClient } = useLoad<Client>(!portal && manager && clientId && clients && !clients.some(c => c.id === clientId)
+    ? `/clients/${clientId}` : null)
   const [status, setStatus] = useState('OPEN')
   const [submitError, setSubmitError] = useState('')
   const [working, setWorking] = useState(false)
@@ -300,7 +301,7 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
             {clients?.filter(c => !c.archivedAt || c.id === clientId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             {selectedClient && !clients?.some(c => c.id === selectedClient.id) && <option value={selectedClient.id}>{selectedClient.name}</option>}</select></label></section>
         <section className="work-form-section"><h2>02 · Objet & suivi du dossier</h2>
-          <label>Description<textarea disabled={data?.status === 'ARCHIVED'} value={description} onChange={e => setDescription(e.target.value)} /></label>
+          <label>Description<textarea maxLength={5000} disabled={data?.status === 'ARCHIVED'} value={description} onChange={e => setDescription(e.target.value)} /></label>
           {id && <label>Statut<select disabled={data?.status === 'ARCHIVED'} value={status} onChange={e => setStatus(e.target.value)}><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option>{status === 'ARCHIVED' && <option value="ARCHIVED">Archivé</option>}</select></label>}</section>
         {data?.status !== 'ARCHIVED' && <button disabled={working}>{working ? 'Enregistrement…' : 'Enregistrer'}</button>}</form><aside className="work-aside" aria-label="Résumé du dossier">
           <h2>Résumé du dossier</h2><strong>{title || 'Nouveau dossier'}</strong>
@@ -364,6 +365,9 @@ export function TasksPage() {
   async function complete(id: string) {
     try { await workRequest(`/taches/${id}/terminer`, 'POST'); await reload() } catch (e) { setSubmitError(String(e)) }
   }
+  async function reopen(id: string) {
+    try { await workRequest(`/taches/${id}/rouvrir`, 'POST'); await reload() } catch (e) { setSubmitError(String(e)) }
+  }
   async function remove(id: string) {
     try { await workRequest(`/taches/${id}`, 'DELETE'); await reload() } catch (e) { setSubmitError(String(e)) }
   }
@@ -385,7 +389,7 @@ export function TasksPage() {
       <h2><Link to={`/taches/${t.id}`}>{t.title}</Link></h2>{t.description && <p>{t.description}</p>}
       <p><Link to={`/dossiers/${t.caseId}`}>Voir le dossier</Link> · {t.assigneeName} · Priorité {priorityLabel(t.priority)}</p>
       <div className="fatima-task-card-foot"><span>Échéance · <DateText value={t.dueAt} /></span><div>
-        {!t.completedAt && <button onClick={() => void complete(t.id)}>Terminer</button>}{' '}
+        {t.completedAt ? <button onClick={() => void reopen(t.id)}>Rouvrir</button> : <button onClick={() => void complete(t.id)}>Terminer</button>}{' '}
         <Link to={`/taches/${t.id}`}>Modifier</Link>{' '}<button className="fatima-quiet-button" onClick={() => void remove(t.id)}>Supprimer</button></div></div>
       </article>)}</div><aside className="fatima-side-column"><div className="fatima-info-panel"><h2>Suivi des diligences</h2>
         <p>Les tâches affichées respectent vos accès aux dossiers. Filtrez par état ou priorité pour retrouver une diligence.</p>
