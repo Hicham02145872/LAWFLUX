@@ -6,6 +6,9 @@ import java.util.Map;
 import java.util.UUID;
 import ma.lawflux.cases.application.CaseAccessService;
 import ma.lawflux.cases.application.CaseCaller;
+import ma.lawflux.cases.domain.ClientDraft;
+import ma.lawflux.cases.domain.ClientRecord;
+import ma.lawflux.cases.domain.ClientRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,10 +28,12 @@ public class CaseWorkController {
             + "LEFT JOIN cabinet_directory d ON d.cabinet_id=t.cabinet_id AND d.user_id=t.assignee_id ";
     private final JdbcTemplate db;
     private final CaseAccessService access;
+    private final ClientRepository clientRepository;
 
-    public CaseWorkController(JdbcTemplate db, CaseAccessService access) {
+    public CaseWorkController(JdbcTemplate db, CaseAccessService access, ClientRepository clientRepository) {
         this.db = db;
         this.access = access;
+        this.clientRepository = clientRepository;
     }
 
     private CaseCaller caller(Jwt jwt) {
@@ -39,9 +44,6 @@ public class CaseWorkController {
             Object raw = realm instanceof Map<?, ?> map ? map.get("roles") : null;
             var roles = raw instanceof List<?> list ? list.stream().filter(String.class::isInstance)
                     .map(String.class::cast).collect(java.util.stream.Collectors.toSet()) : java.util.Set.<String>of();
-            String role = roles.contains("cabinet_manager") ? "cabinet_manager"
-                    : roles.contains("lawyer") ? "lawyer" : roles.contains("assistant") ? "assistant"
-                    : roles.contains("client") ? "client" : null;
             return new CaseCaller(user, cabinet, roles);
         } catch (RuntimeException e) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cabinet absent du jeton");
@@ -107,7 +109,7 @@ public class CaseWorkController {
     }
 
     @GetMapping("/clients")
-    public List<Map<String, Object>> clients(@AuthenticationPrincipal Jwt jwt,
+    public List<ClientRecord> clients(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) String search, @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page) {
         CaseCaller caller = caller(jwt);
@@ -115,14 +117,7 @@ public class CaseWorkController {
         String state = status == null ? "" : status;
         if (!List.of("", "ACTIVE", "ARCHIVED").contains(state))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut client invalide");
-        String term = "%" + (search == null ? "" : search.trim()) + "%";
-        return db.queryForList("SELECT id, name, email, phone, client_type AS \"clientType\", "
-                + "ice, registration_number AS \"registrationNumber\", tax_number AS \"taxNumber\", "
-                + "address, city, representative_name AS \"representativeName\", archived_at AS \"archivedAt\" FROM clients "
-                + "WHERE cabinet_id = ? AND (name ILIKE ? OR email ILIKE ?) "
-                + "AND (?='' OR (?='ACTIVE' AND archived_at IS NULL) OR (?='ARCHIVED' AND archived_at IS NOT NULL)) "
-                + "ORDER BY name, id LIMIT 50 OFFSET ?", caller.cabinetId(), term, term,
-                state, state, state, Math.max(0, page) * 50);
+        return clientRepository.list(caller.cabinetId(), search, state, page);
     }
 
     @PostMapping("/clients")
@@ -130,23 +125,15 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         manager(caller);
         UUID id = UUID.randomUUID();
-        String type = clientType(input.clientType());
-        db.update("INSERT INTO clients (id,cabinet_id,name,email,phone,client_type,ice,registration_number,tax_number,address,city,representative_name) "
-                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                id, caller.cabinetId(), required(input.name(), 255), optional(input.email(), 255), optional(input.phone(), 80),
-                type, optional(input.ice(), 32), optional(input.registrationNumber(), 80), optional(input.taxNumber(), 80),
-                optional(input.address(), 500), optional(input.city(), 120), optional(input.representativeName(), 255));
+        clientRepository.create(caller.cabinetId(), id, clientDraft(input));
         return Map.of("id", id);
     }
 
     @GetMapping("/clients/{rawId}")
-    public Map<String, Object> client(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
+    public ClientRecord client(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         manager(caller);
-        return db.queryForList("SELECT id,name,email,phone,client_type AS \"clientType\",ice, "
-                + "registration_number AS \"registrationNumber\",tax_number AS \"taxNumber\",address,city, "
-                + "representative_name AS \"representativeName\",archived_at AS \"archivedAt\" FROM clients WHERE cabinet_id=? AND id=?",
-                caller.cabinetId(), id(rawId)).stream().findFirst()
+        return clientRepository.find(caller.cabinetId(), id(rawId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
@@ -154,22 +141,16 @@ public class CaseWorkController {
     public void updateClient(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId, @RequestBody ClientInput input) {
         CaseCaller caller = caller(jwt);
         manager(caller);
-        int count = db.update("UPDATE clients SET name=?,email=?,phone=?,client_type=?,ice=?,registration_number=?,tax_number=?, "
-                + "address=?,city=?,representative_name=? WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
-                required(input.name(), 255), optional(input.email(), 255), optional(input.phone(), 80), clientType(input.clientType()),
-                optional(input.ice(), 32), optional(input.registrationNumber(), 80), optional(input.taxNumber(), 80),
-                optional(input.address(), 500), optional(input.city(), 120), optional(input.representativeName(), 255),
-                id(rawId), caller.cabinetId());
-        if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!clientRepository.update(caller.cabinetId(), id(rawId), clientDraft(input)))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     @PostMapping("/clients/{rawId}/archiver")
     public void archiveClient(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         manager(caller);
-        int count = db.update("UPDATE clients SET archived_at=now() WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
-                id(rawId), caller.cabinetId());
-        if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!clientRepository.archive(caller.cabinetId(), id(rawId)))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     @GetMapping({"/dossiers", "/portail/dossiers"})
@@ -180,17 +161,20 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         String term = "%" + (search == null ? "" : search.trim()) + "%";
         String state = status == null ? "" : status;
+        if (!List.of("", "OPEN", "IN_PROGRESS", "CLOSED", "ARCHIVED").contains(state))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut dossier invalide");
         String scopedClient = clientId == null || clientId.isBlank() ? "" : id(clientId).toString();
         return db.queryForList("SELECT c.id,c.title,c.description,c.status,c.client_id AS \"clientId\", "
                 + "CASE WHEN ? THEN NULL ELSE cl.name END AS \"clientName\",c.created_at AS \"createdAt\" "
                 + "FROM case_records c LEFT JOIN clients cl ON cl.id=c.client_id AND cl.cabinet_id=c.cabinet_id "
-                + "WHERE c.cabinet_id=? AND c.title ILIKE ? AND (?='' OR c.status=?) "
+                + "WHERE c.cabinet_id=? AND (c.title ILIKE ? OR cl.name ILIKE ? OR c.id::text ILIKE ?) "
+                + "AND (?='' OR c.status=?) "
                 + "AND (?='' OR c.client_id::text=?) AND "
                 + "( ? OR EXISTS (SELECT 1 FROM case_access_grants g WHERE g.case_id=c.id AND g.cabinet_id=c.cabinet_id "
                 + "AND g.user_id=? AND g.revoked_at IS NULL AND g.kind=?)) ORDER BY c.created_at DESC LIMIT 50 OFFSET ?",
-                caller.hasRole("client"), caller.cabinetId(), term, state, state, scopedClient, scopedClient,
+                caller.hasRole("client"), caller.cabinetId(), term, term, term, state, state, scopedClient, scopedClient,
                 caller.hasRole("cabinet_manager"), caller.userId(),
-                caller.hasRole("client") ? "CLIENT" : "STAFF", Math.max(0, page) * 50);
+                caller.hasRole("client") ? "CLIENT" : "STAFF", Math.max(0L, (long) page) * 50L);
     }
 
     @PostMapping("/dossiers")
@@ -200,11 +184,12 @@ public class CaseWorkController {
         manager(caller);
         UUID caseId = UUID.randomUUID();
         UUID clientId = id(input.clientId());
-        if (db.queryForObject("SELECT count(*) FROM clients WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
-                Integer.class, clientId, caller.cabinetId()) == 0)
+        if (!clientRepository.existsActive(caller.cabinetId(), clientId))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client introuvable");
+        String description = optional(input.description(), 5000);
         db.update("INSERT INTO case_records (id,cabinet_id,client_id,title,status,description) VALUES (?,?,?,?,?,?)",
-                caseId, caller.cabinetId(), clientId, required(input.title(), 255), "OPEN", input.description() == null ? "" : input.description());
+                caseId, caller.cabinetId(), clientId, required(input.title(), 255), "OPEN",
+                description == null ? "" : description);
         history(caller, caseId, "CREATED");
         return Map.of("id", caseId);
     }
@@ -230,11 +215,14 @@ public class CaseWorkController {
         if (!List.of("OPEN", "IN_PROGRESS", "CLOSED").contains(status))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut invalide");
         UUID clientId = id(input.clientId());
-        if (db.queryForObject("SELECT count(*) FROM clients WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
-                Integer.class, clientId, caller.cabinetId()) == 0)
+        boolean unchangedClient = Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS (SELECT 1 FROM case_records "
+                + "WHERE id=? AND cabinet_id=? AND client_id=? AND archived_at IS NULL)", Boolean.class,
+                caseId, caller.cabinetId(), clientId));
+        if (!unchangedClient && !clientRepository.existsActive(caller.cabinetId(), clientId))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client introuvable");
+        String description = optional(input.description(), 5000);
         int count = db.update("UPDATE case_records SET title=?,description=?,status=?,client_id=? WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
-                required(input.title(), 255), input.description() == null ? "" : input.description(), status,
+                required(input.title(), 255), description == null ? "" : description, status,
                 clientId, caseId, caller.cabinetId());
         if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         history(caller, caseId, "UPDATED");
@@ -263,7 +251,7 @@ public class CaseWorkController {
                 + "h.event_type AS \"eventType\",h.created_at AS \"createdAt\" "
                 + "FROM case_history h LEFT JOIN cabinet_directory d ON d.cabinet_id=h.cabinet_id AND d.user_id=h.actor_id "
                 + "WHERE h.cabinet_id=? AND h.case_id=? ORDER BY h.created_at DESC LIMIT 50 OFFSET ?",
-                caller.cabinetId(), caseId, Math.max(0, page) * 50);
+                caller.cabinetId(), caseId, Math.max(0L, (long) page) * 50L);
     }
 
     @GetMapping("/dossiers/{rawId}/commentaires")
@@ -282,7 +270,8 @@ public class CaseWorkController {
     public Map<String, UUID> comment(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId, @RequestBody CommentInput input) {
         CaseCaller caller = caller(jwt);
         UUID caseId = id(rawId);
-        readable(caller, caseId);
+        if (!access.allowed(caller, caseId, "DOCUMENT_COMMENT"))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Commentaire non autorisé");
         String visibility = caller.hasRole("client") ? "SHARED" : required(input.visibility(), 16);
         if (!List.of("SHARED", "INTERNAL").contains(visibility))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Visibilité invalide");
@@ -319,7 +308,7 @@ public class CaseWorkController {
             args.add(scopedCase);
         }
         sql += "ORDER BY t.due_at NULLS LAST,t.id LIMIT 50 OFFSET ?";
-        args.add(Math.max(0, page) * 50);
+        args.add(Math.max(0L, (long) page) * 50L);
         return db.queryForList(sql, args.toArray());
     }
 
@@ -360,6 +349,17 @@ public class CaseWorkController {
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         staff(caller, (UUID) rows.getFirst().get("case_id"));
         db.update("UPDATE case_tasks SET completed_at=now() WHERE id=? AND cabinet_id=? AND completed_at IS NULL", taskId, caller.cabinetId());
+    }
+
+    @PostMapping("/taches/{rawId}/rouvrir")
+    public void reopenTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
+        CaseCaller caller = caller(jwt);
+        UUID taskId = id(rawId);
+        var rows = db.queryForList("SELECT case_id FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        staff(caller, (UUID) rows.getFirst().get("case_id"));
+        db.update("UPDATE case_tasks SET completed_at=NULL WHERE id=? AND cabinet_id=? AND completed_at IS NOT NULL",
+                taskId, caller.cabinetId());
     }
 
     @PutMapping("/taches/{rawId}")
@@ -417,6 +417,13 @@ public class CaseWorkController {
         if (!List.of("UNSPECIFIED", "COMPANY", "PERSON").contains(type))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nature du client invalide");
         return type;
+    }
+
+    private ClientDraft clientDraft(ClientInput input) {
+        return new ClientDraft(required(input.name(), 255), optional(input.email(), 255),
+                optional(input.phone(), 80), clientType(input.clientType()), optional(input.ice(), 32),
+                optional(input.registrationNumber(), 80), optional(input.taxNumber(), 80),
+                optional(input.address(), 500), optional(input.city(), 120), optional(input.representativeName(), 255));
     }
 
     private boolean validAssignee(CaseCaller caller, UUID caseId, UUID assignee) {
