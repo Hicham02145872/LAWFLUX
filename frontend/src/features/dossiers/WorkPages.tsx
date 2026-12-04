@@ -126,7 +126,7 @@ export function ClientsPage() {
       <div><span>Clients archivés sur cette page</span><strong>{loading ? '…' : data?.filter(c => c.archivedAt).length ?? '—'}</strong></div>
     </div>
     <div className="fatima-filterbar"><label className="sr-only" htmlFor="client-search">Rechercher un client</label>
-      <input id="client-search" type="search" placeholder="Rechercher par nom ou courriel…" value={search} onChange={e => setParams({ search: e.target.value, status, page: '0' })} />
+      <input id="client-search" type="search" placeholder="Nom, courriel, ICE, RC ou identifiant fiscal…" value={search} onChange={e => setParams({ search: e.target.value, status, page: '0' })} />
       <label className="sr-only" htmlFor="client-status">Statut du client</label><select id="client-status" value={status} onChange={e => setParams({ search, status: e.target.value, page: '0' })}>
         <option value="">Tous les clients</option><option value="ACTIVE">Actifs</option><option value="ARCHIVED">Archivés</option></select>
       <button type="button" className="fatima-quiet-button" onClick={() => setParams({})} disabled={!search && !status && page === 0}>Effacer</button></div>
@@ -206,9 +206,9 @@ export function ClientFormPage() {
       <dl><dt>Nature</dt><dd>{clientType === 'COMPANY' ? 'Personne morale' : clientType === 'PERSON' ? 'Personne physique' : 'Non précisée'}</dd>
         <dt>ICE</dt><dd>{ice || 'Non renseigné'}</dd><dt>Ville</dt><dd>{city || '—'}</dd>
         <dt>Courriel</dt><dd>{email || '—'}</dd><dt>Téléphone</dt><dd>{phone || '—'}</dd></dl>
-      {id && <Actions><Link to={`/dossiers/nouveau?clientId=${id}`}>Ouvrir un dossier</Link></Actions>}
+      {id && !data?.archivedAt && <Actions><Link to={`/dossiers/nouveau?clientId=${id}`}>Ouvrir un dossier</Link></Actions>}
     </aside></div>}
-    {id && <section className="fatima-info-panel fatima-client-cases"><SectionHeading title="Dossiers du client" action={<Link to={`/dossiers/nouveau?clientId=${id}`}>+ Nouveau dossier</Link>} />
+    {id && <section className="fatima-info-panel fatima-client-cases"><SectionHeading title="Dossiers du client" action={!data?.archivedAt && <Link to={`/dossiers/nouveau?clientId=${id}`}>+ Nouveau dossier</Link>} />
       <Message error={casesError} />{clientCases === null && !casesError ? <p>Chargement…</p> : clientCases?.length === 0 ? <p>Aucun dossier associé.</p> :
         <ul className="fatima-recent-list">{clientCases?.map(c => <li key={c.id}><Link to={`/dossiers/${c.id}`}>{c.title}</Link><StatusBadge status={c.status} /></li>)}</ul>}</section>}</Page>
 }

@@ -24,10 +24,11 @@ public class JdbcClientRepository implements ClientRepository {
     public List<ClientRecord> list(UUID cabinetId, String search, String status, int page) {
         String term = "%" + (search == null ? "" : search.trim()) + "%";
         return jdbc.query("SELECT " + FIELDS + " FROM clients WHERE cabinet_id=? "
-                + "AND (name ILIKE ? OR email ILIKE ?) "
+                + "AND (name ILIKE ? OR email ILIKE ? OR ice ILIKE ? OR registration_number ILIKE ? "
+                + "OR tax_number ILIKE ?) "
                 + "AND (?='' OR (?='ACTIVE' AND archived_at IS NULL) OR (?='ARCHIVED' AND archived_at IS NOT NULL)) "
                 + "ORDER BY name,id LIMIT 50 OFFSET ?", JdbcClientRepository::map,
-                cabinetId, term, term, status, status, status, Math.max(0L, (long) page) * 50L);
+                cabinetId, term, term, term, term, term, status, status, status, Math.max(0L, (long) page) * 50L);
     }
 
     @Override
