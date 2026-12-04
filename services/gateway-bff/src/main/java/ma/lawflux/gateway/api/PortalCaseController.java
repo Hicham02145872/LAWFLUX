@@ -58,11 +58,20 @@ class PortalCaseController {
                 raw.path("description").asText(), raw.path("status").asText(), raw.path("clientId").asText(),
                 raw.path("clientName").isTextual() ? raw.path("clientName").asText() : null,
                 raw.path("createdAt").asText());
-        List<DocumentController.DocumentItem> shared = documents.list(caseId.toString(), jwt);
-        return ResponseEntity.ok(new PortalSummary(dossier, shared));
+        List<DocumentController.DocumentItem> shared;
+        boolean documentsAvailable = true;
+        try { shared = documents.list(caseId.toString(), jwt); }
+        catch (ResponseStatusException e) {
+            if (!e.getStatusCode().is5xxServerError()) throw e;
+            // Chef de projet (US-13) : conserver la fiche autorisée si le service documentaire est en panne.
+            shared = List.of();
+            documentsAvailable = false;
+        }
+        return ResponseEntity.ok(new PortalSummary(dossier, shared, documentsAvailable));
     }
 
     record PortalDossier(String id, String title, String description, String status, String clientId,
                          String clientName, String createdAt) {}
-    record PortalSummary(PortalDossier dossier, List<DocumentController.DocumentItem> documents) {}
+    record PortalSummary(PortalDossier dossier, List<DocumentController.DocumentItem> documents,
+                         boolean documentsAvailable) {}
 }

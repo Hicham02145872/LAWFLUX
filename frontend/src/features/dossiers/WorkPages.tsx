@@ -79,7 +79,7 @@ function CaseTasksSection({ caseId, archived }: { caseId: string; archived: bool
   </section>
 }
 
-function SharedDocuments({ documents }: { documents: DocumentItem[] }) {
+function SharedDocuments({ documents, available }: { documents: DocumentItem[]; available: boolean }) {
   const [downloadError, setDownloadError] = useState('')
   async function download(id: string, name: string) {
     try {
@@ -95,8 +95,8 @@ function SharedDocuments({ documents }: { documents: DocumentItem[] }) {
   }
   return <section className="fatima-info-panel"><SectionHeading title="Documents partagés avec vous" />
     <Message error={downloadError} />
-    {documents.length === 0 && <p>Aucune pièce partagée.</p>}
-    <DocumentItemsList documents={documents} portal onDownload={(id, name) => void download(id, name)} /></section>
+    {!available ? <p>Les pièces sont momentanément indisponibles.</p> : documents.length === 0 ? <p>Aucune pièce partagée.</p>
+      : <DocumentItemsList documents={documents} portal onDownload={(id, name) => void download(id, name)} />}</section>
 }
 
 export function ClientsPage() {
@@ -293,7 +293,7 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
     {id && data && <div className="fatima-case-hero"><div><span className="fatima-eyebrow">Dossier · {id.slice(0, 8).toUpperCase()}</span><h2>{data.title}</h2>
       <p>{data.description || 'Aucune description renseignée.'}</p><div className="fatima-hero-meta"><StatusBadge status={data.status} /><span>Ouvert le <DateText value={data.createdAt} /></span>{!portal && <span>Client : {data.clientName || '—'}</span>}</div></div></div>}
     {portal ? loading ? <p>Chargement…</p> : data ? <div className="fatima-portal-detail"><div className="fatima-main-column"><SectionHeading title="Synthèse du dossier" />
-      <div className="fatima-info-panel"><p>{data.description || 'Aucune description renseignée.'}</p></div><SharedDocuments documents={portalSummary?.documents ?? []} />
+      <div className="fatima-info-panel"><p>{data.description || 'Aucune description renseignée.'}</p></div><SharedDocuments documents={portalSummary?.documents ?? []} available={portalSummary?.documentsAvailable ?? false} />
       <div className="fatima-info-panel"><SectionHeading title="Échanges & messages" action={<Link to={`/portail/dossiers/${id}/commentaires`}>Ouvrir les commentaires →</Link>} />
         <p>Échangez avec l’équipe du cabinet au sujet de ce dossier.</p></div></div>
       <aside className="fatima-side-column"><div className="fatima-info-panel"><h2>Votre dossier</h2><dl><dt>Référence</dt><dd>{id?.slice(0, 8).toUpperCase()}</dd>
