@@ -3,6 +3,7 @@ package ma.lawflux.cases.api;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import ma.lawflux.cases.application.CaseAccessService;
 import ma.lawflux.cases.application.CaseCaller;
@@ -200,10 +201,11 @@ public class CaseWorkController {
         if (!clientRepository.existsActive(caller.cabinetId(), clientId))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client introuvable");
         String description = optional(input.description(), 5000);
+        String title = required(input.title(), 255);
         db.update("INSERT INTO case_records (id,cabinet_id,client_id,title,status,description) VALUES (?,?,?,?,?,?)",
-                caseId, caller.cabinetId(), clientId, required(input.title(), 255), "OPEN",
+                caseId, caller.cabinetId(), clientId, title, "OPEN",
                 description == null ? "" : description);
-        history(caller, caseId, "CREATED");
+        history(caller, caseId, "CREATED", "Dossier ouvert : " + title);
         return Map.of("id", caseId);
     }
 
@@ -227,18 +229,27 @@ public class CaseWorkController {
         String status = required(input.status(), 32);
         if (!List.of("OPEN", "IN_PROGRESS", "CLOSED").contains(status))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statut invalide");
+        var previousRows = db.queryForList("SELECT title,description,status,client_id FROM case_records "
+                + "WHERE id=? AND cabinet_id=? AND archived_at IS NULL FOR UPDATE", caseId, caller.cabinetId());
+        if (previousRows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        Map<String, Object> previous = previousRows.getFirst();
         UUID clientId = id(input.clientId());
-        boolean unchangedClient = Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS (SELECT 1 FROM case_records "
-                + "WHERE id=? AND cabinet_id=? AND client_id=? AND archived_at IS NULL)", Boolean.class,
-                caseId, caller.cabinetId(), clientId));
+        boolean unchangedClient = clientId.equals(previous.get("client_id"));
         if (!unchangedClient && !clientRepository.existsActive(caller.cabinetId(), clientId))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client introuvable");
         String description = optional(input.description(), 5000);
+        String title = required(input.title(), 255);
+        String nextDescription = description == null ? "" : description;
         int count = db.update("UPDATE case_records SET title=?,description=?,status=?,client_id=? WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
-                required(input.title(), 255), description == null ? "" : description, status,
+                title, nextDescription, status,
                 clientId, caseId, caller.cabinetId());
         if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        history(caller, caseId, "UPDATED");
+        var changes = new ArrayList<String>();
+        if (!Objects.equals(previous.get("status"), status)) changes.add("Statut : " + previous.get("status") + " → " + status);
+        if (!Objects.equals(previous.get("title"), title)) changes.add("Titre modifié");
+        if (!unchangedClient) changes.add("Client associé modifié");
+        if (!Objects.equals(previous.get("description"), nextDescription)) changes.add("Description modifiée");
+        history(caller, caseId, "UPDATED", changes.isEmpty() ? "Dossier enregistré sans changement" : String.join(" · ", changes));
     }
 
     @PostMapping("/dossiers/{rawId}/archiver")
@@ -247,10 +258,13 @@ public class CaseWorkController {
         CaseCaller caller = caller(jwt);
         manager(caller);
         UUID caseId = id(rawId);
+        var previous = db.queryForList("SELECT status FROM case_records WHERE id=? AND cabinet_id=? "
+                + "AND archived_at IS NULL FOR UPDATE", caseId, caller.cabinetId());
+        if (previous.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         int count = db.update("UPDATE case_records SET status='ARCHIVED',archived_at=now() WHERE id=? AND cabinet_id=? AND archived_at IS NULL",
                 caseId, caller.cabinetId());
         if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        history(caller, caseId, "ARCHIVED");
+        history(caller, caseId, "ARCHIVED", "Statut : " + previous.getFirst().get("status") + " → ARCHIVED");
     }
 
     @GetMapping("/dossiers/{rawId}/historique")
@@ -261,9 +275,9 @@ public class CaseWorkController {
         UUID caseId = id(rawId);
         readable(caller, caseId);
         return db.queryForList("SELECT h.actor_id AS \"actorId\",COALESCE(d.display_name,h.actor_id::text) AS \"actorName\", "
-                + "h.event_type AS \"eventType\",h.created_at AS \"createdAt\" "
+                + "h.event_type AS \"eventType\",h.details,h.created_at AS \"createdAt\" "
                 + "FROM case_history h LEFT JOIN cabinet_directory d ON d.cabinet_id=h.cabinet_id AND d.user_id=h.actor_id "
-                + "WHERE h.cabinet_id=? AND h.case_id=? ORDER BY h.created_at DESC LIMIT 50 OFFSET ?",
+                + "WHERE h.cabinet_id=? AND h.case_id=? ORDER BY h.created_at DESC,h.id DESC LIMIT 50 OFFSET ?",
                 caller.cabinetId(), caseId, Math.max(0L, (long) page) * 50L);
     }
 
@@ -292,7 +306,8 @@ public class CaseWorkController {
         UUID commentId = UUID.randomUUID();
         db.update("INSERT INTO case_comments (id,cabinet_id,case_id,author_id,body,visibility) VALUES (?,?,?,?,?,?)",
                 commentId, caller.cabinetId(), caseId, caller.userId(), required(input.body(), 5000), visibility);
-        history(caller, caseId, visibility.equals("INTERNAL") ? "INTERNAL_COMMENT_ADDED" : "SHARED_COMMENT_ADDED");
+        history(caller, caseId, visibility.equals("INTERNAL") ? "INTERNAL_COMMENT_ADDED" : "SHARED_COMMENT_ADDED",
+                visibility.equals("INTERNAL") ? "Note réservée au cabinet" : "Message partagé avec le client");
         return Map.of("id", commentId);
     }
 
@@ -354,7 +369,7 @@ public class CaseWorkController {
         db.update("INSERT INTO case_tasks (id,cabinet_id,case_id,title,description,due_at,assignee_id,priority) VALUES (?,?,?,?,?,?,?,?)",
                 taskId, caller.cabinetId(), caseId, required(input.title(), 255), description == null ? "" : description,
                 input.dueAt(), assignee, priority);
-        history(caller, caseId, "TASK_CREATED");
+        history(caller, caseId, "TASK_CREATED", required(input.title(), 255));
         return Map.of("id", taskId);
     }
 
@@ -363,11 +378,12 @@ public class CaseWorkController {
     public void completeTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         UUID taskId = id(rawId);
-        var rows = db.queryForList("SELECT case_id FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
+        var rows = db.queryForList("SELECT case_id,title FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         staff(caller, (UUID) rows.getFirst().get("case_id"));
         int changed = db.update("UPDATE case_tasks SET completed_at=now() WHERE id=? AND cabinet_id=? AND completed_at IS NULL", taskId, caller.cabinetId());
-        if (changed > 0) history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_COMPLETED");
+        if (changed > 0) history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_COMPLETED",
+                String.valueOf(rows.getFirst().get("title")));
     }
 
     @PostMapping("/taches/{rawId}/rouvrir")
@@ -375,12 +391,13 @@ public class CaseWorkController {
     public void reopenTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         UUID taskId = id(rawId);
-        var rows = db.queryForList("SELECT case_id FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
+        var rows = db.queryForList("SELECT case_id,title FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         staff(caller, (UUID) rows.getFirst().get("case_id"));
         int changed = db.update("UPDATE case_tasks SET completed_at=NULL WHERE id=? AND cabinet_id=? AND completed_at IS NOT NULL",
                 taskId, caller.cabinetId());
-        if (changed > 0) history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_REOPENED");
+        if (changed > 0) history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_REOPENED",
+                String.valueOf(rows.getFirst().get("title")));
     }
 
     @PutMapping("/taches/{rawId}")
@@ -402,7 +419,7 @@ public class CaseWorkController {
         db.update("UPDATE case_tasks SET title=?,description=?,due_at=?,assignee_id=?,priority=? WHERE id=? AND cabinet_id=?",
                 required(input.title(), 255), description == null ? "" : description, input.dueAt(), assignee, priority,
                 taskId, caller.cabinetId());
-        history(caller, caseId, "TASK_UPDATED");
+        history(caller, caseId, "TASK_UPDATED", required(input.title(), 255));
     }
 
     @DeleteMapping("/taches/{rawId}")
@@ -410,11 +427,12 @@ public class CaseWorkController {
     public void deleteTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         UUID taskId = id(rawId);
-        var rows = db.queryForList("SELECT case_id FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
+        var rows = db.queryForList("SELECT case_id,title FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         staff(caller, (UUID) rows.getFirst().get("case_id"));
         db.update("DELETE FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
-        history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_DELETED");
+        history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_DELETED",
+                String.valueOf(rows.getFirst().get("title")));
     }
 
     @GetMapping("/tableau-de-bord")
@@ -433,8 +451,12 @@ public class CaseWorkController {
     }
 
     private void history(CaseCaller caller, UUID caseId, String event) {
-        db.update("INSERT INTO case_history (id,cabinet_id,case_id,actor_id,event_type) VALUES (?,?,?,?,?)",
-                UUID.randomUUID(), caller.cabinetId(), caseId, caller.userId(), event);
+        history(caller, caseId, event, "");
+    }
+
+    private void history(CaseCaller caller, UUID caseId, String event, String details) {
+        db.update("INSERT INTO case_history (id,cabinet_id,case_id,actor_id,event_type,details) VALUES (?,?,?,?,?,?)",
+                UUID.randomUUID(), caller.cabinetId(), caseId, caller.userId(), event, details);
     }
 
     private String clientType(String value) {
