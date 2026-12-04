@@ -326,7 +326,7 @@ export function HistoryPage() {
     <Message error={error} />{loading && <p>Chargement…</p>}
     {!loading && data?.length === 0 && <p>Aucun événement.</p>}<div className="fatima-audit-layout"><ol className="fatima-timeline">{data?.map((item, i) => <li key={`${item.createdAt}-${i}`}>
       <span className="fatima-timeline-dot" /><article><div className="fatima-task-card-head"><strong>{historyLabel(item.eventType)}</strong><span className="fatima-eyebrow"><DateText value={item.createdAt} /></span></div>
-      <p>Par {item.actorName}</p></article></li>)}</ol><aside className="fatima-info-panel"><h2>Traçabilité du dossier</h2><p>Les événements sont conservés dans l’ordre chronologique. Seuls les membres du cabinet autorisés peuvent consulter cet historique.</p></aside></div>
+      <p>Par {item.actorName}</p>{item.details && <p>{item.details}</p>}</article></li>)}</ol><aside className="fatima-info-panel"><h2>Traçabilité du dossier</h2><p>Les événements sont conservés dans l’ordre chronologique. Seuls les membres du cabinet autorisés peuvent consulter cet historique.</p></aside></div>
     <Actions><button disabled={page === 0} onClick={() => setPage(page - 1)}>Précédent</button><span>Page {page + 1}</span>
       <button disabled={!data || data.length < 50} onClick={() => setPage(page + 1)}>Suivant</button></Actions></Page>
 }
