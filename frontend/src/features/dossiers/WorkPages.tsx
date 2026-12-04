@@ -281,6 +281,8 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
     finally { setWorking(false) }
   }
   return <Page title={create ? 'Ouverture d’un dossier' : data?.title || (portal ? 'Détail du dossier' : 'Fiche dossier')}>
+    {create && <div className="fatima-page-intro"><p>Renseignez le mandat, l’objet du litige et les informations utiles à l’ouverture du dossier.</p>
+      <Link to="/dossiers">Retour aux dossiers</Link></div>}
     <Message error={id ? error : ''} /><Message error={submitError} />{feedback && <p role="status">{feedback}</p>}
     {id && data && <div className="fatima-case-hero"><div><span className="fatima-eyebrow">Dossier · {id.slice(0, 8).toUpperCase()}</span><h2>{data.title}</h2>
       <p>{data.description || 'Aucune description renseignée.'}</p><div className="fatima-hero-meta"><StatusBadge status={data.status} /><span>Ouvert le <DateText value={data.createdAt} /></span>{!portal && <span>Client : {data.clientName || '—'}</span>}</div></div></div>}
@@ -292,12 +294,12 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
         <dt>Statut</dt><dd>{statusLabel(data.status)}</dd><dt>Ouverture</dt><dd><DateText value={data.createdAt} /></dd></dl></div></aside></div> : null : id && loading ? <p>Chargement…</p> : id && !data ? null :
       <>{id && data && <div className="fatima-info-panel"><SectionHeading title="Synthèse du dossier" /><p>{data.description || 'Aucune description renseignée.'}</p></div>}
       {manager ? <div className="work-detail-layout"><form onSubmit={save} className="work-form work-panel">
-        <section className="work-form-section"><h2>Informations générales</h2>
+        <section className="work-form-section"><h2>01 · Informations générales & mandat</h2>
           <Field label="Titre du dossier" value={title} onChange={setTitle} required maxLength={255} disabled={data?.status === 'ARCHIVED'} />
           <label>Client<select required disabled={data?.status === 'ARCHIVED'} value={clientId} onChange={e => setClientId(e.target.value)}><option value="">Choisir</option>
             {clients?.filter(c => !c.archivedAt || c.id === clientId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             {selectedClient && !clients?.some(c => c.id === selectedClient.id) && <option value={selectedClient.id}>{selectedClient.name}</option>}</select></label></section>
-        <section className="work-form-section"><h2>Suivi du dossier</h2>
+        <section className="work-form-section"><h2>02 · Objet & suivi du dossier</h2>
           <label>Description<textarea disabled={data?.status === 'ARCHIVED'} value={description} onChange={e => setDescription(e.target.value)} /></label>
           {id && <label>Statut<select disabled={data?.status === 'ARCHIVED'} value={status} onChange={e => setStatus(e.target.value)}><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option>{status === 'ARCHIVED' && <option value="ARCHIVED">Archivé</option>}</select></label>}</section>
         {data?.status !== 'ARCHIVED' && <button disabled={working}>{working ? 'Enregistrement…' : 'Enregistrer'}</button>}</form><aside className="work-aside" aria-label="Résumé du dossier">
