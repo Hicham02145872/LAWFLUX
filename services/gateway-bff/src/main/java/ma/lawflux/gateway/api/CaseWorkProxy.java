@@ -1,10 +1,12 @@
 package ma.lawflux.gateway.api;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -45,5 +47,12 @@ class CaseWorkProxy {
         HttpResponse<String> response = client.send(upstream, HttpResponse.BodyHandlers.ofString());
         return ResponseEntity.status(HttpStatus.valueOf(response.statusCode()))
                 .header(HttpHeaders.CONTENT_TYPE, "application/json").body(response.body());
+    }
+
+    HttpResponse<String> portalCase(UUID caseId, Jwt jwt) throws IOException, InterruptedException {
+        URI uri = URI.create(caseServiceUrl + "/internal/work/portail/dossiers/" + caseId);
+        HttpRequest upstream = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8))
+                .header("Authorization", "Bearer " + jwt.getTokenValue()).GET().build();
+        return client.send(upstream, HttpResponse.BodyHandlers.ofString());
     }
 }

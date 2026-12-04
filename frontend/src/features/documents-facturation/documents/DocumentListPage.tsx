@@ -1,8 +1,9 @@
 import './documents.css'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { Page } from '../../../shared/Page'
+import { DocumentItemsList } from './DocumentItemsList'
 import { useDocuments, useUploadDocument } from './useDocuments'
 
 const ACCEPTED = /\.(pdf|docx)$/i
@@ -56,25 +57,7 @@ export function DocumentListPage() {
 {!loading && !error && documents.length === 0 && (
   <p className="doc-state">Aucun document pour ce dossier.</p>
 )}
-{!loading && !error && documents.length > 0 && (
-  <table className="doc-table">
-    <thead>
-      <tr><th>Nom</th><th>Type</th><th>Auteur</th><th>Date</th></tr>
-    </thead>
-    <tbody>
-      {documents.map((d) => (
-        <tr key={d.id}>
-          <td>{d.name}<br /><Link to={`/documents/${encodeURIComponent(d.id)}/versions`}>Versions</Link> · <Link to={`/documents/${encodeURIComponent(d.id)}/partage`}>Partage</Link> · <Link to={`/documents/${encodeURIComponent(d.id)}/commentaires`}>Commentaires</Link></td>
-          <td>
-            <span className={`doc-badge doc-badge--${d.type.toLowerCase()}`}>{d.type}</span>
-          </td>
-          <td>{d.author}</td>
-          <td>{new Date(d.createdAt).toLocaleDateString('fr-FR')}</td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-)}
+{!loading && !error && documents.length > 0 && <DocumentItemsList documents={documents} />}
     </Page>
   )
 }

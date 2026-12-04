@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Page } from '../../shared/Page'
-import { useDocuments } from '../documents-facturation/documents/useDocuments'
+import type { DocumentItem } from '../documents-facturation/documents/types'
+import { DocumentItemsList } from '../documents-facturation/documents/DocumentItemsList'
 import { authorizedFetch, getProfile } from '../system/auth'
-import { workRequest, type Case, type Client, type Comment, type History, type Task } from './workApi'
+import { workRequest, type Case, type Client, type Comment, type History, type PortalSummary, type Task } from './workApi'
 import './fatima.css'
 
 function useLoad<T>(path: string | null) {
@@ -78,8 +79,7 @@ function CaseTasksSection({ caseId, archived }: { caseId: string; archived: bool
   </section>
 }
 
-function SharedDocuments({ caseId }: { caseId: string | undefined }) {
-  const { documents, loading, error } = useDocuments(caseId)
+function SharedDocuments({ documents }: { documents: DocumentItem[] }) {
   const [downloadError, setDownloadError] = useState('')
   async function download(id: string, name: string) {
     try {
@@ -93,12 +93,10 @@ function SharedDocuments({ caseId }: { caseId: string | undefined }) {
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (e) { setDownloadError(String(e)) }
   }
-  return <section className="fatima-info-panel"><SectionHeading title="Documents partagés avec vous" />{loading && <p>Chargement…</p>}
-    <Message error={error || downloadError} />
-    {!loading && !error && documents.length === 0 && <p>Aucune pièce partagée.</p>}
-    <ul className="fatima-document-list">{documents.map(d => <li key={d.id}><span className="fatima-document-icon" aria-hidden="true">▤</span>
-      <div><strong>{d.name}</strong><small>{d.type} · Ajouté le <DateText value={d.createdAt} /></small></div>
-      <button onClick={() => void download(d.id, d.name)}>Télécharger</button></li>)}</ul></section>
+  return <section className="fatima-info-panel"><SectionHeading title="Documents partagés avec vous" />
+    <Message error={downloadError} />
+    {documents.length === 0 && <p>Aucune pièce partagée.</p>}
+    <DocumentItemsList documents={documents} portal onDownload={(id, name) => void download(id, name)} /></section>
 }
 
 export function ClientsPage() {
@@ -252,7 +250,11 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
   const { id } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { data, error, loading, reload } = useLoad<Case>(id ? `${portal ? '/portail' : ''}/dossiers/${id}` : null)
+  const { data: regularCase, error: regularError, loading: regularLoading, reload } = useLoad<Case>(id && !portal ? `/dossiers/${id}` : null)
+  const { data: portalSummary, error: portalError, loading: portalLoading } = useLoad<PortalSummary>(id && portal ? `/portail/dossiers/${id}/synthese` : null)
+  const data = portal ? portalSummary?.dossier ?? null : regularCase
+  const error = portal ? portalError : regularError
+  const loading = portal ? portalLoading : regularLoading
   const { data: clients } = useLoad<Client[]>(!portal && manager ? '/clients' : null)
   const initialClientId = create ? searchParams.get('clientId') ?? '' : ''
   const [title, setTitle] = useState('')
@@ -291,7 +293,7 @@ export function CasePage({ portal = false, create = false }: { portal?: boolean;
     {id && data && <div className="fatima-case-hero"><div><span className="fatima-eyebrow">Dossier · {id.slice(0, 8).toUpperCase()}</span><h2>{data.title}</h2>
       <p>{data.description || 'Aucune description renseignée.'}</p><div className="fatima-hero-meta"><StatusBadge status={data.status} /><span>Ouvert le <DateText value={data.createdAt} /></span>{!portal && <span>Client : {data.clientName || '—'}</span>}</div></div></div>}
     {portal ? loading ? <p>Chargement…</p> : data ? <div className="fatima-portal-detail"><div className="fatima-main-column"><SectionHeading title="Synthèse du dossier" />
-      <div className="fatima-info-panel"><p>{data.description || 'Aucune description renseignée.'}</p></div><SharedDocuments caseId={id} />
+      <div className="fatima-info-panel"><p>{data.description || 'Aucune description renseignée.'}</p></div><SharedDocuments documents={portalSummary?.documents ?? []} />
       <div className="fatima-info-panel"><SectionHeading title="Échanges & messages" action={<Link to={`/portail/dossiers/${id}/commentaires`}>Ouvrir les commentaires →</Link>} />
         <p>Échangez avec l’équipe du cabinet au sujet de ce dossier.</p></div></div>
       <aside className="fatima-side-column"><div className="fatima-info-panel"><h2>Votre dossier</h2><dl><dt>Référence</dt><dd>{id?.slice(0, 8).toUpperCase()}</dd>
@@ -467,13 +469,12 @@ export function NewTaskPage() {
 export function DashboardPage() {
   type Metric = { available: boolean; value: number | null; unit?: string }
   type Summary = { casesByStatus: { status: string; total: number }[]; overdueTasks: number;
-    hours?: Metric; unpaid?: Metric }
+    hours: Metric; unpaid: Metric }
   const { data, error, loading } = useLoad<Summary>('/tableau-de-bord')
   const { data: tasks, error: taskError } = useLoad<Task[]>('/taches?status=OPEN&page=0')
   const { data: cases, error: caseError } = useLoad<Case[]>('/dossiers?page=0')
-  // Chef de projet (US-28) : le BFF peut ajouter hours/unpaid au contrat de synthèse
-  // après intégration des API de temps et factures. Chaque métrique indique available,
-  // value et unit ; le frontend n'agrège jamais les données de plusieurs services.
+  // Chef de projet (US-28) : les indicateurs financiers viennent du contrat de synthèse.
+  // Tant que billing-service ne fournit pas de données, afficher l'indisponibilité explicite.
   const activeCases = data?.casesByStatus.filter(s => s.status === 'OPEN' || s.status === 'IN_PROGRESS').reduce((sum, item) => sum + item.total, 0)
   const hours = data?.hours?.available && data.hours.value !== null ? `${data.hours.value} ${data.hours.unit ?? 'h'}` : 'Indisponible'
   const unpaid = data?.unpaid?.available && data.unpaid.value !== null ? `${data.unpaid.value} ${data.unpaid.unit ?? 'MAD'}` : 'Indisponible'

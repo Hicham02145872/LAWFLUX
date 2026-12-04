@@ -150,7 +150,7 @@ services:
       DB_PASSWORD: ${DOCUMENTS_DB_PASSWORD:?Mot de passe requis}
       DOCUMENT_STORAGE_ROOT: /data/documents
       CASES_GRPC_ADDRESS: load-balancer:9102
-      DOCUMENTS_BUSINESS_ENABLED: ${DOCUMENTS_BUSINESS_ENABLED:-false}
+      DOCUMENTS_BUSINESS_ENABLED: ${DOCUMENTS_BUSINESS_ENABLED:-true}
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/lawflux
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/lawflux/protocol/openid-connect/certs
     expose: ["9093"]
