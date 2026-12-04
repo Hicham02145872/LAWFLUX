@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useRoutes } from 'react-router'
+import { useState, useSyncExternalStore, type FormEvent } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useRoutes } from 'react-router'
 import { dossierRoutes } from '../features/dossiers/routes'
 import { documentRoutes } from '../features/documents-facturation/routes'
 import { DiagnosticPage } from '../features/system/DiagnosticPage'
@@ -18,6 +18,11 @@ const links = [
   ['/diagnostic', 'Diagnostic'],
 ] as const
 
+const navSymbols: Record<string, string> = {
+  '/tableau-de-bord': '▦', '/clients': '♙', '/dossiers': '▤', '/taches': '☑',
+  '/temps': '◷', '/factures': '▣', '/portail/dossiers': '▤', '/diagnostic': '◇',
+}
+
 function HomeRedirect() {
   const profile = useSyncExternalStore(subscribeToAuth, getProfile)
   return <Navigate to={profile?.roles.includes('client') ? '/portail/dossiers' : '/tableau-de-bord'} replace />
@@ -25,6 +30,8 @@ function HomeRedirect() {
 
 function Layout() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
   const profile = useSyncExternalStore(subscribeToAuth, getProfile)
   const publicPage = location.pathname === '/connexion' || location.pathname === '/connexion/retour'
     || location.pathname === '/diagnostic'
@@ -33,20 +40,29 @@ function Layout() {
   const client = profile?.roles.includes('client') ?? false
   if (client && location.pathname !== '/' && !location.pathname.startsWith('/portail/dossiers')) return <Navigate to="/portail/dossiers" replace />
   const currentSection = links.find(([path]) => location.pathname.startsWith(path))?.[1] ?? 'LAWFLUX'
+  function searchCases(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    navigate(`/dossiers?search=${encodeURIComponent(query.trim())}`)
+  }
   return (
-    <div className="app-frame">
+    <div className={`app-frame${client ? ' app-frame--client' : ''}`}>
       <a className="skip-link" href="#contenu">Aller au contenu</a>
       <aside className="app-sidebar">
-        <Link className="brand" to="/">LAWFLUX<span>Cabinet juridique</span></Link>
+        <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">⚖</span><span className="brand-word">LAWFLUX<small>JURIS MAROC</small></span></Link>
+        <div className="sidebar-context"><span>{client ? 'Espace client sécurisé' : 'Cabinet juridique'}</span><strong>{profile?.username ?? profile?.email ?? 'Mon compte'}</strong></div>
         <nav aria-label="Navigation principale">
           {links.filter(([path]) => client ? path === '/portail/dossiers' : path !== '/portail/dossiers')
-            .map(([path, label]) => <NavLink key={path} to={path}>{label}</NavLink>)}
+            .map(([path, label]) => <NavLink key={path} to={path}><span className="nav-symbol" aria-hidden="true">{navSymbols[path]}</span>{client ? 'Mes dossiers' : label}</NavLink>)}
         </nav>
+        <p className="sidebar-note">{client ? 'Vos dossiers et pièces partagées, selon vos autorisations.' : 'Espace de travail du cabinet'}</p>
         <div className="sidebar-account"><strong>{profile?.username ?? profile?.email ?? 'Mon compte'}</strong>
           <button type="button" onClick={signOut}>Se déconnecter</button></div>
       </aside>
       <div className="app-workspace">
-        <header className="app-topbar"><span>{currentSection}</span><span>{profile?.username ?? profile?.email}</span></header>
+        <header className="app-topbar"><div className="topbar-location"><span>{client ? 'Portail client' : 'Cabinet'}</span><strong>{currentSection}</strong></div>
+          {!client && <form className="topbar-search" role="search" onSubmit={searchCases}><label className="sr-only" htmlFor="global-case-search">Rechercher un dossier</label><input id="global-case-search" type="search" placeholder="Rechercher un dossier…" value={query} onChange={event => setQuery(event.target.value)} /><button type="submit" aria-label="Rechercher">⌕</button></form>}
+          <div className="topbar-actions">{!client && <><Link to="/dossiers/nouveau" className="topbar-primary">+ Nouveau dossier</Link><Link to="/taches/nouvelle" className="topbar-secondary">+ Nouvelle tâche</Link></>}<span className="topbar-avatar" title={profile?.username ?? profile?.email ?? ''}>{(profile?.username ?? profile?.email ?? 'M').charAt(0).toUpperCase()}</span></div>
+        </header>
         <main id="contenu" className="app-content" tabIndex={-1}><Outlet /></main>
       </div>
     </div>
