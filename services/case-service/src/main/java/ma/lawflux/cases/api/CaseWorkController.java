@@ -23,7 +23,7 @@ public class CaseWorkController {
     private static final String TASK_SELECT = "SELECT t.id,t.case_id AS \"caseId\",t.title,t.description,t.due_at AS \"dueAt\","
             + "t.completed_at AS \"completedAt\",t.assignee_id AS \"assigneeId\","
             + "COALESCE(d.display_name,t.assignee_id::text) AS \"assigneeName\","
-            + "t.priority,(t.completed_at IS NULL AND t.due_at<now()) AS overdue "
+            + "t.priority,c.status AS \"caseStatus\",(t.completed_at IS NULL AND t.due_at<now()) AS overdue "
             + "FROM case_tasks t JOIN case_records c ON c.id=t.case_id AND c.cabinet_id=t.cabinet_id "
             + "LEFT JOIN cabinet_directory d ON d.cabinet_id=t.cabinet_id AND d.user_id=t.assignee_id ";
     private final JdbcTemplate db;
@@ -106,6 +106,19 @@ public class CaseWorkController {
                 + "FROM cabinet_directory WHERE cabinet_id=? AND (member_role IN ('lawyer','assistant') "
                 + "OR (? AND member_role='client')) ORDER BY member_role,display_name",
                 caller.cabinetId(), caller.hasRole("cabinet_manager"));
+    }
+
+    @GetMapping("/dossiers/{rawId}/responsables")
+    public List<Map<String, Object>> assignees(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
+        CaseCaller caller = caller(jwt);
+        UUID caseId = id(rawId);
+        readable(caller, caseId);
+        if (caller.hasRole("client")) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return db.queryForList("SELECT d.user_id AS \"userId\",d.display_name AS \"displayName\",d.member_role AS role "
+                + "FROM cabinet_directory d JOIN case_access_grants g ON g.cabinet_id=d.cabinet_id AND g.user_id=d.user_id "
+                + "WHERE g.cabinet_id=? AND g.case_id=? AND g.kind='STAFF' AND g.revoked_at IS NULL "
+                + "AND d.member_role IN ('lawyer','assistant') ORDER BY d.display_name",
+                caller.cabinetId(), caseId);
     }
 
     @GetMapping("/clients")
@@ -267,6 +280,7 @@ public class CaseWorkController {
     }
 
     @PostMapping("/dossiers/{rawId}/commentaires")
+    @Transactional
     public Map<String, UUID> comment(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId, @RequestBody CommentInput input) {
         CaseCaller caller = caller(jwt);
         UUID caseId = id(rawId);
@@ -278,6 +292,7 @@ public class CaseWorkController {
         UUID commentId = UUID.randomUUID();
         db.update("INSERT INTO case_comments (id,cabinet_id,case_id,author_id,body,visibility) VALUES (?,?,?,?,?,?)",
                 commentId, caller.cabinetId(), caseId, caller.userId(), required(input.body(), 5000), visibility);
+        history(caller, caseId, visibility.equals("INTERNAL") ? "INTERNAL_COMMENT_ADDED" : "SHARED_COMMENT_ADDED");
         return Map.of("id", commentId);
     }
 
@@ -323,6 +338,7 @@ public class CaseWorkController {
     }
 
     @PostMapping("/taches")
+    @Transactional
     public Map<String, UUID> createTask(@AuthenticationPrincipal Jwt jwt, @RequestBody TaskInput input) {
         CaseCaller caller = caller(jwt);
         UUID caseId = id(input.caseId());
@@ -338,31 +354,37 @@ public class CaseWorkController {
         db.update("INSERT INTO case_tasks (id,cabinet_id,case_id,title,description,due_at,assignee_id,priority) VALUES (?,?,?,?,?,?,?,?)",
                 taskId, caller.cabinetId(), caseId, required(input.title(), 255), description == null ? "" : description,
                 input.dueAt(), assignee, priority);
+        history(caller, caseId, "TASK_CREATED");
         return Map.of("id", taskId);
     }
 
     @PostMapping("/taches/{rawId}/terminer")
+    @Transactional
     public void completeTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         UUID taskId = id(rawId);
         var rows = db.queryForList("SELECT case_id FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         staff(caller, (UUID) rows.getFirst().get("case_id"));
-        db.update("UPDATE case_tasks SET completed_at=now() WHERE id=? AND cabinet_id=? AND completed_at IS NULL", taskId, caller.cabinetId());
+        int changed = db.update("UPDATE case_tasks SET completed_at=now() WHERE id=? AND cabinet_id=? AND completed_at IS NULL", taskId, caller.cabinetId());
+        if (changed > 0) history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_COMPLETED");
     }
 
     @PostMapping("/taches/{rawId}/rouvrir")
+    @Transactional
     public void reopenTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         UUID taskId = id(rawId);
         var rows = db.queryForList("SELECT case_id FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         staff(caller, (UUID) rows.getFirst().get("case_id"));
-        db.update("UPDATE case_tasks SET completed_at=NULL WHERE id=? AND cabinet_id=? AND completed_at IS NOT NULL",
+        int changed = db.update("UPDATE case_tasks SET completed_at=NULL WHERE id=? AND cabinet_id=? AND completed_at IS NOT NULL",
                 taskId, caller.cabinetId());
+        if (changed > 0) history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_REOPENED");
     }
 
     @PutMapping("/taches/{rawId}")
+    @Transactional
     public void updateTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId, @RequestBody TaskInput input) {
         CaseCaller caller = caller(jwt);
         UUID taskId = id(rawId);
@@ -380,9 +402,11 @@ public class CaseWorkController {
         db.update("UPDATE case_tasks SET title=?,description=?,due_at=?,assignee_id=?,priority=? WHERE id=? AND cabinet_id=?",
                 required(input.title(), 255), description == null ? "" : description, input.dueAt(), assignee, priority,
                 taskId, caller.cabinetId());
+        history(caller, caseId, "TASK_UPDATED");
     }
 
     @DeleteMapping("/taches/{rawId}")
+    @Transactional
     public void deleteTask(@AuthenticationPrincipal Jwt jwt, @PathVariable String rawId) {
         CaseCaller caller = caller(jwt);
         UUID taskId = id(rawId);
@@ -390,6 +414,7 @@ public class CaseWorkController {
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         staff(caller, (UUID) rows.getFirst().get("case_id"));
         db.update("DELETE FROM case_tasks WHERE id=? AND cabinet_id=?", taskId, caller.cabinetId());
+        history(caller, (UUID) rows.getFirst().get("case_id"), "TASK_DELETED");
     }
 
     @GetMapping("/tableau-de-bord")
