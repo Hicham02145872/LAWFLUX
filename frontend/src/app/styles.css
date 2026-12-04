@@ -101,7 +101,8 @@ button:disabled { opacity: 0.7; cursor: wait; }
   .app-sidebar { min-height: 0; max-height: none; position: static; }
   .app-sidebar nav { display: flex; overflow-x: auto; padding-block: 0.4rem; }
   .app-sidebar nav a { white-space: nowrap; }
-  .sidebar-context, .sidebar-note, .sidebar-account, .topbar-location { display: none; }
+  .sidebar-context, .sidebar-note, .topbar-location { display: none; }
+  .sidebar-account { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem 1rem; }
   .app-topbar { flex-wrap: wrap; }
   .topbar-search { order: 2; width: 100%; }
   .topbar-actions { margin-left: auto; }
