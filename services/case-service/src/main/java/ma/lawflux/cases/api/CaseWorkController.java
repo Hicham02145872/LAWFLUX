@@ -447,7 +447,11 @@ public class CaseWorkController {
                 + "AND t.due_at<now() AND (? OR EXISTS (SELECT 1 FROM case_access_grants g WHERE g.case_id=t.case_id "
                 + "AND g.user_id=? AND g.kind='STAFF' AND g.revoked_at IS NULL))", Integer.class,
                 caller.cabinetId(), caller.hasRole("cabinet_manager"), caller.userId());
-        return Map.of("casesByStatus", byStatus, "overdueTasks", overdue);
+        // Chef de projet (US-28) : billing-service ne fournit encore ni saisies de temps ni factures.
+        // Garder ces métriques indisponibles jusqu'à la livraison d'une source réelle ; zéro serait trompeur.
+        return Map.of("casesByStatus", byStatus, "overdueTasks", overdue,
+                "hours", new DashboardMetric(false, null, "h"),
+                "unpaid", new DashboardMetric(false, null, "MAD"));
     }
 
     private void history(CaseCaller caller, UUID caseId, String event) {
@@ -484,6 +488,7 @@ public class CaseWorkController {
     public record ClientInput(String name, String email, String phone, String clientType, String ice,
             String registrationNumber, String taxNumber, String address, String city, String representativeName) {}
     public record CaseInput(String title, String description, String clientId, String status) {}
+    public record DashboardMetric(boolean available, Double value, String unit) {}
     public record TaskInput(String caseId, String title, String description, java.time.Instant dueAt, String assigneeId, String priority) {}
     public record CommentInput(String body, String visibility) {}
 }
