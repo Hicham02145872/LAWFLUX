@@ -1,0 +1,138 @@
+/* Écrans Fatima : hiérarchie, couleurs et densité inspirées des maquettes partagées. */
+.app-content > .page > .page-content:has(.fatima-page-intro, .fatima-dashboard-hero, .fatima-portal-hero, .fatima-case-hero) { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.app-content > .page > h1 { font-size: clamp(1.35rem, 1.8vw, 1.85rem); }
+.work-form-section h2 { margin: 0; padding: .55rem .7rem; background: #eaf3fc; color: #244d70; border-radius: .25rem; font-size: .83rem; }
+.work-form-section { gap: .8rem; }
+.fatima-eyebrow { color: #59728b; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.fatima-page-intro { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: -.15rem 0 1.2rem; }
+.fatima-page-intro p { margin: 0; color: var(--muted); font-size: .88rem; }
+.fatima-primary-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.35rem; padding: .5rem .85rem; background: #286394; color: white; border-radius: .25rem; text-decoration: none; white-space: nowrap; font-size: .78rem; font-weight: 750; }
+.page-content .fatima-primary-link { color: white; }
+.fatima-metrics { display: grid; gap: .8rem; margin: 1rem 0 1.2rem; }
+.fatima-metrics--three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.fatima-metrics--four { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.fatima-metrics > * { display: grid; align-content: start; gap: .4rem; min-height: 6.3rem; padding: .9rem 1rem; background: #fff; border: 1px solid var(--border); border-radius: .35rem; text-decoration: none; box-shadow: 0 3px 12px #173a5b08; }
+.fatima-metrics span { color: #59718a; font-size: .65rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.fatima-metrics strong { color: #132e49; font-size: clamp(1.2rem, 2vw, 1.65rem); line-height: 1.15; }
+.fatima-metrics small { color: var(--muted); font-size: .68rem; }
+.fatima-metrics a:hover { border-color: #9ebedb; background: #f7fbff; }
+.fatima-filterbar { display: flex; flex-wrap: wrap; gap: .55rem; padding: .75rem; margin: 1rem 0; background: #edf3f9; border: 1px solid var(--border); border-radius: .35rem; }
+.fatima-filterbar input, .fatima-filterbar select { min-height: 2.35rem; padding: .45rem .65rem; border: 1px solid #d6e2ed; border-radius: .25rem; background: white; color: #17324d; font: inherit; font-size: .78rem; }
+.fatima-filterbar input { flex: 1 1 14rem; }
+.fatima-filterbar select { flex: 0 1 12rem; }
+.fatima-quiet-button { min-height: 2.2rem; padding: .38rem .65rem; background: #e7f0fa; color: #205782; font-size: .76rem; font-weight: 700; }
+.fatima-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.fatima-section-heading h2 { margin: 0; color: #17324d; font-size: .95rem; }
+.fatima-section-heading a { font-size: .7rem; text-decoration: none; }
+.fatima-list-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem); }
+.fatima-list-panel, .fatima-info-panel { padding: 1rem; background: white; border: 1px solid var(--border); border-radius: .35rem; box-shadow: 0 3px 12px #173a5b08; }
+.fatima-list-panel { min-width: 0; overflow-x: auto; }
+.fatima-list-panel .work-table td { vertical-align: middle; }
+.fatima-list-panel .work-table tr.is-selected td { background: #f0f7fe; }
+.fatima-initials { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; margin-right: .55rem; border-radius: .3rem; background: #183d60; color: white; font-size: .65rem; font-weight: 800; }
+.fatima-preview { background: white; border-top: 3px solid #dba758; }
+.fatima-preview-identity { display: flex; align-items: center; margin-top: .8rem; }
+.fatima-preview-identity h2 { font-size: 1.05rem; }
+.fatima-preview .work-actions { align-items: stretch; flex-direction: column; }
+.fatima-preview .work-actions > * { justify-content: center; text-align: center; }
+.fatima-case-ref { color: #2c6ca1; font-size: .7rem; font-weight: 800; }
+.work-badge--open, .work-badge--in_progress { background: #e2f3ed; color: #1b7758; }
+.work-badge--closed, .work-badge--archived { background: #edf0f4; color: #5d6b78; }
+.work-badge--urgent { background: #ffebe9; color: #b4383a; }
+.fatima-case-cards { display: grid; gap: .75rem; }
+.fatima-case-card { padding: 1rem 1.1rem; background: white; border: 1px solid var(--border); border-left: 3px solid #2c6ca1; border-radius: .3rem; }
+.fatima-case-card-top, .fatima-case-card-footer { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.fatima-case-card h2 { margin: .6rem 0 .35rem; font-size: 1rem; }
+.fatima-case-card h2 a { color: #17324d; text-decoration: none; }
+.fatima-case-card p { margin: 0 0 .85rem; color: var(--muted); font-size: .82rem; }
+.fatima-case-card-footer { padding-top: .6rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .72rem; }
+.fatima-portal-hero { padding: 1.3rem 1.5rem; margin-bottom: 1rem; background: #142b43; color: #e8f2fb; border-radius: .35rem; }
+.fatima-portal-hero .fatima-eyebrow { color: #acd1ed; }
+.fatima-portal-hero h2 { margin: .45rem 0; color: white; font-family: Georgia, serif; font-size: clamp(1.2rem, 2vw, 1.7rem); }
+.fatima-portal-hero p { max-width: 43rem; margin: 0; color: #c5d7e7; font-size: .83rem; }
+.fatima-portal-stats { display: flex; gap: 2rem; margin-top: 1rem; padding-top: .8rem; border-top: 1px solid #3a5872; font-size: .76rem; }
+.fatima-portal-stats span { display: flex; align-items: baseline; gap: .4rem; }
+.fatima-portal-stats strong { font-size: 1.3rem; color: white; }
+.fatima-case-hero { padding: 1.1rem 1.3rem; margin-bottom: 1rem; background: white; border: 1px solid var(--border); border-top: 3px solid #286394; border-radius: .3rem; }
+.fatima-case-hero h2 { margin: .3rem 0; font-size: 1.25rem; }
+.fatima-case-hero p { margin: .35rem 0 .7rem; color: var(--muted); font-size: .82rem; }
+.fatima-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; color: #58718a; font-size: .72rem; }
+.fatima-portal-detail, .fatima-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(15rem, .8fr); align-items: start; gap: 1rem; }
+.fatima-main-column, .fatima-side-column { display: grid; gap: 1rem; min-width: 0; }
+.fatima-info-panel > h2:first-child { margin-top: 0; }
+.fatima-info-panel p { color: #3c5369; font-size: .83rem; }
+.fatima-info-panel dl { display: grid; grid-template-columns: 1fr auto; gap: .6rem; font-size: .78rem; }
+.fatima-info-panel dt { color: var(--muted); }
+.fatima-info-panel dd { margin: 0; text-align: right; }
+.fatima-document-list { list-style: none; margin: 0; padding: 0 !important; }
+.fatima-document-list li { display: flex; align-items: center; gap: .7rem; padding: .65rem !important; margin-bottom: .5rem; background: #edf5ff; border: 0 !important; border-radius: .3rem; }
+.fatima-document-icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: .25rem; background: #dbeaff; color: #2c6ca1; }
+.fatima-document-list li > div { display: grid; flex: 1; min-width: 0; gap: .15rem; }
+.fatima-document-list strong { overflow-wrap: anywhere; font-size: .78rem; }
+.fatima-document-list small { color: var(--muted); font-size: .68rem; }
+.fatima-document-list button { min-height: 2rem; padding: .35rem .6rem; font-size: .7rem; }
+.fatima-tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin: 1rem 0; padding-bottom: .4rem; border-bottom: 1px solid var(--border); }
+.fatima-tabs a { padding: .5rem .7rem; border-radius: .25rem; background: #eaf2fb; text-decoration: none; font-size: .78rem; }
+.fatima-dashboard-hero { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; padding: 1.15rem 1.25rem; background: white; border: 1px solid var(--border); border-radius: .35rem; }
+.fatima-dashboard-hero h2 { margin: .3rem 0; font-size: 1.2rem; }
+.fatima-dashboard-hero p { margin: 0; color: var(--muted); font-size: .78rem; }
+.fatima-hero-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.fatima-hero-actions a { padding: .55rem .7rem; background: #eaf2fb; border-radius: .25rem; text-decoration: none; white-space: nowrap; font-size: .72rem; }
+.fatima-hero-actions a:last-child { background: #286394; color: white; }
+.fatima-dashboard-grid .fatima-info-panel { min-width: 0; }
+.fatima-status-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .5rem; }
+.fatima-status-grid > div { display: grid; gap: .5rem; padding: .75rem; background: #f3f7fb; border-radius: .25rem; }
+.fatima-status-grid strong { color: #153a59; font-size: 1.2rem; }
+.fatima-task-list, .fatima-recent-list { list-style: none; padding: 0 !important; margin: 0; }
+.fatima-task-list li { display: flex; align-items: center; gap: .65rem; padding: .7rem 0; }
+.fatima-task-list li > div { display: grid; flex: 1; min-width: 0; gap: .2rem; }
+.fatima-task-list strong, .fatima-recent-list a { font-size: .8rem; }
+.fatima-task-list small { color: var(--muted); font-size: .7rem; }
+.fatima-task-dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: #2d709f; }
+.fatima-recent-list li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
+.fatima-task-layout, .fatima-comments-layout, .fatima-access-layout, .fatima-audit-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(15rem, .8fr); align-items: start; gap: 1rem; }
+.fatima-task-card { padding: .85rem 1rem; background: white; border: 1px solid var(--border); border-left: 3px solid #3876a3; border-radius: .3rem; }
+.fatima-task-card:has(.work-badge--urgent) { border-left-color: #cb5150; background: #fffafa; }
+.fatima-task-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.fatima-task-card h2 { margin: .35rem 0 .3rem; font-size: .95rem; }
+.fatima-task-card h2 a { color: #17324d; text-decoration: none; }
+.fatima-task-card p { margin: 0 0 .7rem; color: var(--muted); font-size: .74rem; }
+.fatima-task-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; padding-top: .5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .72rem; }
+.fatima-task-card-foot > div { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.fatima-task-card-foot button { min-height: 1.9rem; padding: .3rem .55rem; font-size: .72rem; }
+.fatima-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem; }
+.fatima-field-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+.fatima-client-cases { margin-top: 1rem; }
+.fatima-timeline { list-style: none; margin: 0; padding: 0 !important; }
+.fatima-timeline li { position: relative; display: flex; gap: .75rem; padding: 0 0 1rem !important; border: 0 !important; }
+.fatima-timeline li:not(:last-child)::before { position: absolute; top: 1rem; bottom: -.2rem; left: .42rem; width: 1px; background: #bfd2e4; content: ''; }
+.fatima-timeline-dot { z-index: 1; flex: none; width: .85rem; height: .85rem; margin-top: .85rem; border: 3px solid #2c6ca1; border-radius: 50%; background: white; }
+.fatima-timeline article { flex: 1; padding: .8rem 1rem; background: white; border: 1px solid var(--border); border-radius: .3rem; }
+.fatima-timeline article strong { color: #17324d; font-size: .84rem; }
+.fatima-timeline article p { margin: .45rem 0 0; color: var(--muted); font-size: .76rem; }
+.fatima-comment-list { list-style: none; padding: 0 !important; margin: 0; }
+.fatima-comment-list li { padding: .85rem 0 !important; border-bottom: 1px solid var(--border); }
+.fatima-comment-list li.is-internal { padding-inline: .75rem !important; background: #fff8ee; border-left: 3px solid #c89042; }
+.fatima-comment-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.fatima-comment-meta .fatima-initials { margin-right: 0; }
+.fatima-comment-meta strong { font-size: .8rem; }
+.fatima-comment-meta small { flex: 1; color: var(--muted); font-size: .68rem; }
+.fatima-comment-list p { margin: .5rem 0 0; color: #243f55; font-size: .82rem; white-space: pre-wrap; }
+.fatima-comment-form { max-width: none; }
+.fatima-access-list { list-style: none; padding: 0 !important; margin: 0; }
+.fatima-access-list li { display: flex; align-items: center; gap: .5rem; padding: .65rem 0 !important; }
+.fatima-access-list li > div { display: grid; flex: 1; min-width: 0; gap: .15rem; }
+.fatima-access-list strong { font-size: .8rem; overflow-wrap: anywhere; }
+.fatima-access-list small { color: var(--muted); font-size: .7rem; }
+.fatima-access-form { display: grid; align-items: stretch; }
+.fatima-access-form label { min-width: 0; }
+.fatima-access-form label:has(input[type="checkbox"]) { display: flex; align-items: start; gap: .4rem; font-size: .75rem; }
+.fatima-access-form input[type="checkbox"] { min-height: auto; margin-top: .2rem; }
+.fatima-security-note { padding: .9rem; background: #142b43; color: white; border-radius: .3rem; font-size: .78rem; }
+.fatima-security-note p { color: #c7d8e6; font-size: .73rem; }
+.fatima-info-panel:has(> .fatima-comment-list) { min-width: 0; }
+@media (max-width: 1100px) { .fatima-metrics--four { grid-template-columns: repeat(2,minmax(0,1fr)); } .fatima-list-layout, .fatima-portal-detail, .fatima-dashboard-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .fatima-task-layout, .fatima-comments-layout, .fatima-access-layout, .fatima-audit-layout { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .fatima-page-intro, .fatima-dashboard-hero { align-items: stretch; flex-direction: column; } .fatima-metrics--three, .fatima-metrics--four, .fatima-status-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .fatima-portal-stats { flex-wrap: wrap; gap: .6rem 1rem; } .fatima-case-card-top, .fatima-case-card-footer { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 700px) { .fatima-field-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .fatima-metrics--three, .fatima-metrics--four, .fatima-status-grid { grid-template-columns: 1fr; } }
