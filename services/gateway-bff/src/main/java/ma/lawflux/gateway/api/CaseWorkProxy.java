@@ -32,8 +32,7 @@ class CaseWorkProxy {
             "/api/dossiers/{id}/responsables",
             "/api/membres/moi",
             "/api/taches", "/api/taches/{id}", "/api/taches/{id}/terminer", "/api/taches/{id}/rouvrir",
-            "/api/portail/dossiers", "/api/portail/dossiers/{id}",
-            "/api/tableau-de-bord"})
+            "/api/portail/dossiers", "/api/portail/dossiers/{id}"})
     ResponseEntity<String> forward(HttpServletRequest request, @AuthenticationPrincipal Jwt jwt) throws Exception {
         String path = request.getRequestURI().substring("/api".length());
         String query = request.getQueryString();
@@ -52,6 +51,13 @@ class CaseWorkProxy {
     HttpResponse<String> portalCase(UUID caseId, Jwt jwt) throws IOException, InterruptedException {
         URI uri = URI.create(caseServiceUrl + "/internal/work/portail/dossiers/" + caseId);
         HttpRequest upstream = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8))
+                .header("Authorization", "Bearer " + jwt.getTokenValue()).GET().build();
+        return client.send(upstream, HttpResponse.BodyHandlers.ofString());
+    }
+
+    HttpResponse<String> dashboard(Jwt jwt) throws IOException, InterruptedException {
+        URI uri = URI.create(caseServiceUrl + "/internal/work/tableau-de-bord");
+        HttpRequest upstream = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5))
                 .header("Authorization", "Bearer " + jwt.getTokenValue()).GET().build();
         return client.send(upstream, HttpResponse.BodyHandlers.ofString());
     }

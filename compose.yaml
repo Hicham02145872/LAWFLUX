@@ -57,6 +57,7 @@ services:
       IDENTITY_GRPC_ADDRESS: load-balancer:9101
       CASES_GRPC_ADDRESS: load-balancer:9102
       CASE_WORK_URL: http://case-service:8082
+      BILLING_WORK_URL: http://billing-service:8084
       DOCUMENTS_GRPC_ADDRESS: load-balancer:9103
       BILLING_GRPC_ADDRESS: load-balancer:9104
       SCAFFOLD_EVENTS_ENABLED: ${SCAFFOLD_EVENTS_ENABLED:-false}

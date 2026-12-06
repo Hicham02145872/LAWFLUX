@@ -52,4 +52,5 @@ server:
 
 lawflux:
   case-work-url: ${CASE_WORK_URL:http://localhost:8082}
+  billing-work-url: ${BILLING_WORK_URL:http://localhost:8084}
   scaffold-events-enabled: ${SCAFFOLD_EVENTS_ENABLED:false}
