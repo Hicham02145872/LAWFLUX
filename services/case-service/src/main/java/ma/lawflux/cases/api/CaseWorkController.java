@@ -10,6 +10,7 @@ import ma.lawflux.cases.application.CaseCaller;
 import ma.lawflux.cases.domain.ClientDraft;
 import ma.lawflux.cases.domain.ClientRecord;
 import ma.lawflux.cases.domain.ClientRepository;
+import ma.lawflux.cases.infrastructure.CaseHistoryRecorder;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,11 +31,14 @@ public class CaseWorkController {
     private final JdbcTemplate db;
     private final CaseAccessService access;
     private final ClientRepository clientRepository;
+    private final CaseHistoryRecorder audit;
 
-    public CaseWorkController(JdbcTemplate db, CaseAccessService access, ClientRepository clientRepository) {
+    public CaseWorkController(JdbcTemplate db, CaseAccessService access, ClientRepository clientRepository,
+            CaseHistoryRecorder audit) {
         this.db = db;
         this.access = access;
         this.clientRepository = clientRepository;
+        this.audit = audit;
     }
 
     private CaseCaller caller(Jwt jwt) {
@@ -474,8 +478,7 @@ public class CaseWorkController {
     }
 
     private void history(CaseCaller caller, UUID caseId, String event, String details) {
-        db.update("INSERT INTO case_history (id,cabinet_id,case_id,actor_id,event_type,details) VALUES (?,?,?,?,?,?)",
-                UUID.randomUUID(), caller.cabinetId(), caseId, caller.userId(), event, details);
+        audit.record(caller.cabinetId(), caseId, caller.userId(), event, details);
     }
 
     private String clientType(String value) {

@@ -13,8 +13,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcCaseAccessRepository implements CaseAccessRepository {
     private final JdbcTemplate jdbc;
+    private final CaseHistoryRecorder audit;
 
-    public JdbcCaseAccessRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public JdbcCaseAccessRepository(JdbcTemplate jdbc, CaseHistoryRecorder audit) {
+        this.jdbc = jdbc;
+        this.audit = audit;
+    }
 
     @Override
     public boolean caseExists(UUID cabinetId, UUID caseId) {
@@ -59,8 +63,9 @@ public class JdbcCaseAccessRepository implements CaseAccessRepository {
                         + "VALUES (?, ?, ?, ?, ?, ?, now()) "
                         + "ON CONFLICT (case_id, user_id, kind) WHERE revoked_at IS NULL DO NOTHING",
                 UUID.randomUUID(), caseId, cabinetId, userId, kind.name(), actorId);
-        if (changed > 0) recordHistory(cabinetId, caseId, actorId,
-                kind == AccessKind.CLIENT ? "CLIENT_ACCESS_GRANTED" : "STAFF_ASSIGNED");
+        if (changed > 0) audit.record(cabinetId, caseId, actorId,
+                kind == AccessKind.CLIENT ? "CLIENT_ACCESS_GRANTED" : "STAFF_ASSIGNED",
+                "Accès " + kind.name() + " accordé à " + userId);
     }
 
     @Override
@@ -69,13 +74,9 @@ public class JdbcCaseAccessRepository implements CaseAccessRepository {
                         + "WHERE cabinet_id = ? AND case_id = ? AND user_id = ? AND kind = ? "
                         + "AND revoked_at IS NULL",
                 actorId, cabinetId, caseId, userId, kind.name());
-        if (changed > 0) recordHistory(cabinetId, caseId, actorId,
-                kind == AccessKind.CLIENT ? "CLIENT_ACCESS_REVOKED" : "STAFF_REMOVED");
-    }
-
-    private void recordHistory(UUID cabinetId, UUID caseId, UUID actorId, String event) {
-        jdbc.update("INSERT INTO case_history (id,cabinet_id,case_id,actor_id,event_type) VALUES (?,?,?,?,?)",
-                UUID.randomUUID(), cabinetId, caseId, actorId, event);
+        if (changed > 0) audit.record(cabinetId, caseId, actorId,
+                kind == AccessKind.CLIENT ? "CLIENT_ACCESS_REVOKED" : "STAFF_REMOVED",
+                "Accès " + kind.name() + " retiré à " + userId);
     }
 
     private static CaseGrant mapGrant(ResultSet rs) throws SQLException {
