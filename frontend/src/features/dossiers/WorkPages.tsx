@@ -4,7 +4,7 @@ import { Page } from '../../shared/Page'
 import type { DocumentItem } from '../documents-facturation/documents/types'
 import { DocumentItemsList } from '../documents-facturation/documents/DocumentItemsList'
 import { authorizedFetch, getProfile } from '../system/auth'
-import { workRequest, type Case, type Client, type Comment, type History, type PortalSummary, type Task } from './workApi'
+import { workRequest, type Case, type Client, type Comment, type History, type PageSlice, type PortalSummary, type Task } from './workApi'
 import './fatima.css'
 
 function useLoad<T>(path: string | null) {
@@ -217,31 +217,32 @@ export function CasesPage({ portal = false }: { portal?: boolean }) {
   const search = params.get('search') ?? ''
   const status = params.get('status') ?? ''
   const page = Math.max(0, Number(params.get('page') || 0) || 0)
-  const path = `${portal ? '/portail/dossiers' : '/dossiers'}?${new URLSearchParams({ search, status, page: String(page) })}`
-  const { data, error, loading } = useLoad<Case[]>(path)
+  const path = `${portal ? '/portail/dossiers/page' : '/dossiers/page'}?${new URLSearchParams({ search, status, page: String(page) })}`
+  const { data, error, loading } = useLoad<PageSlice<Case>>(path)
+  const items = data?.items
   return <Page title={portal ? 'Mes dossiers' : 'Dossiers du cabinet'}>
     {portal ? <div className="fatima-portal-hero"><span className="fatima-eyebrow">Votre espace sécurisé</span><h2>Bienvenue sur votre portail client</h2>
       <p>Consultez les dossiers auxquels votre cabinet vous a donné accès, ainsi que les pièces partagées.</p>
-      <div className="fatima-portal-stats"><span><strong>{loading ? '…' : data?.length ?? '—'}</strong> dossiers sur cette page</span><span><strong>{loading ? '…' : data?.filter(c => c.status === 'IN_PROGRESS').length ?? '—'}</strong> en cours</span></div></div>
+      <div className="fatima-portal-stats"><span><strong>{loading ? '…' : items?.length ?? '—'}</strong> dossiers sur cette page</span><span><strong>{loading ? '…' : items?.filter(c => c.status === 'IN_PROGRESS').length ?? '—'}</strong> en cours</span></div></div>
       : <><div className="fatima-page-intro"><p>Retrouvez les dossiers autorisés et suivez leur avancement.</p>{manager && <Link className="fatima-primary-link" to="/dossiers/nouveau">+ Nouveau dossier</Link>}</div>
-        <div className="fatima-metrics fatima-metrics--four"><div><span>Dossiers sur cette page</span><strong>{loading ? '…' : data?.length ?? '—'}</strong></div>
-          <div><span>Ouverts</span><strong>{loading ? '…' : data?.filter(c => c.status === 'OPEN').length ?? '—'}</strong></div>
-          <div><span>En cours</span><strong>{loading ? '…' : data?.filter(c => c.status === 'IN_PROGRESS').length ?? '—'}</strong></div>
-          <div><span>Clos / archivés</span><strong>{loading ? '…' : data?.filter(c => c.status === 'CLOSED' || c.status === 'ARCHIVED').length ?? '—'}</strong></div></div></>}
+        <div className="fatima-metrics fatima-metrics--four"><div><span>Dossiers sur cette page</span><strong>{loading ? '…' : items?.length ?? '—'}</strong></div>
+          <div><span>Ouverts</span><strong>{loading ? '…' : items?.filter(c => c.status === 'OPEN').length ?? '—'}</strong></div>
+          <div><span>En cours</span><strong>{loading ? '…' : items?.filter(c => c.status === 'IN_PROGRESS').length ?? '—'}</strong></div>
+          <div><span>Clos / archivés</span><strong>{loading ? '…' : items?.filter(c => c.status === 'CLOSED' || c.status === 'ARCHIVED').length ?? '—'}</strong></div></div></>}
     <div className="fatima-filterbar"><input aria-label="Rechercher un dossier" type="search" placeholder={portal ? 'Rechercher un dossier…' : 'Rechercher par titre, client ou référence…'} value={search} onChange={e => setParams({ search: e.target.value, status, page: '0' })} />
       <select aria-label="Statut" value={status} onChange={e => setParams({ search, status: e.target.value, page: '0' })}>
         <option value="">Tous les statuts</option><option value="OPEN">Ouvert</option><option value="IN_PROGRESS">En cours</option><option value="CLOSED">Clos</option><option value="ARCHIVED">Archivé</option></select>
       <button type="button" className="fatima-quiet-button" onClick={() => setParams({})} disabled={!search && !status && page === 0}>Effacer</button></div>
-    <Message error={error} />{loading ? <p>Chargement…</p> : data === null ? null : data.length === 0 ? <p>Aucun dossier pour ces critères.</p> : portal ?
-      <div className="fatima-case-cards">{data.map(c => <article className="fatima-case-card" key={c.id}>
+    <Message error={error} />{loading ? <p>Chargement…</p> : data === null ? null : items?.length === 0 ? <p>Aucun dossier pour ces critères.</p> : portal ?
+      <div className="fatima-case-cards">{items?.map(c => <article className="fatima-case-card" key={c.id}>
         <div className="fatima-case-card-top"><span className="fatima-eyebrow">Dossier · {c.id.slice(0, 8).toUpperCase()}</span><StatusBadge status={c.status} /></div>
         <h2><Link to={`/portail/dossiers/${c.id}`}>{c.title}</Link></h2><p>{c.description || 'Aucune description renseignée.'}</p>
         <div className="fatima-case-card-footer"><span>Ouvert le <DateText value={c.createdAt} /></span><Link to={`/portail/dossiers/${c.id}`}>Ouvrir le dossier →</Link></div>
       </article>)}</div> : <div className="fatima-list-panel"><SectionHeading title="Dossiers accessibles" /><table className="work-table"><thead><tr><th>Dossier</th><th>Client</th><th>Statut</th><th>Ouverture</th></tr></thead>
-        <tbody>{data.map(c => <tr key={c.id}><td><span className="fatima-case-ref">{c.id.slice(0, 8).toUpperCase()}</span><br /><Link to={`/dossiers/${c.id}`}>{c.title}</Link></td>
+        <tbody>{items?.map(c => <tr key={c.id}><td><span className="fatima-case-ref">{c.id.slice(0, 8).toUpperCase()}</span><br /><Link to={`/dossiers/${c.id}`}>{c.title}</Link></td>
           <td>{c.clientName || '—'}</td><td><StatusBadge status={c.status} /></td><td><DateText value={c.createdAt} /></td></tr>)}</tbody></table></div>}
     <Actions><button disabled={page === 0} onClick={() => setParams({ search, status, page: String(page - 1) })}>Précédent</button>
-      <span>Page {page + 1}</span><button disabled={!data || data.length < 50} onClick={() => setParams({ search, status, page: String(page + 1) })}>Suivant</button></Actions>
+      <span>Page {(data?.page ?? page) + 1}</span><button disabled={loading || !data?.hasNext} onClick={() => setParams({ search, status, page: String(page + 1) })}>Suivant</button></Actions>
   </Page>
 }
 

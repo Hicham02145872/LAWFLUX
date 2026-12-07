@@ -172,7 +172,22 @@ public class CaseWorkController {
             @RequestParam(required = false) String search, @RequestParam(required = false) String status,
             @RequestParam(required = false) String clientId,
             @RequestParam(defaultValue = "0") int page) {
-        CaseCaller caller = caller(jwt);
+        return caseRows(caller(jwt), search, status, clientId, page, 50);
+    }
+
+    @GetMapping({"/dossiers/page", "/portail/dossiers/page"})
+    public PageSlice<Map<String, Object>> casePage(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String search, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String clientId,
+            @RequestParam(defaultValue = "0") int page) {
+        int currentPage = Math.max(0, page);
+        List<Map<String, Object>> rows = caseRows(caller(jwt), search, status, clientId, currentPage, 51);
+        return new PageSlice<>(currentPage, 50, rows.size() > 50,
+                rows.size() > 50 ? rows.subList(0, 50) : rows);
+    }
+
+    private List<Map<String, Object>> caseRows(CaseCaller caller, String search, String status,
+            String clientId, int page, int limit) {
         String term = "%" + (search == null ? "" : search.trim()) + "%";
         String state = status == null ? "" : status;
         if (!List.of("", "OPEN", "IN_PROGRESS", "CLOSED", "ARCHIVED").contains(state))
@@ -185,10 +200,10 @@ public class CaseWorkController {
                 + "AND (?='' OR c.status=?) "
                 + "AND (?='' OR c.client_id::text=?) AND "
                 + "( ? OR EXISTS (SELECT 1 FROM case_access_grants g WHERE g.case_id=c.id AND g.cabinet_id=c.cabinet_id "
-                + "AND g.user_id=? AND g.revoked_at IS NULL AND g.kind=?)) ORDER BY c.created_at DESC LIMIT 50 OFFSET ?",
+                + "AND g.user_id=? AND g.revoked_at IS NULL AND g.kind=?)) ORDER BY c.created_at DESC,c.id DESC LIMIT ? OFFSET ?",
                 caller.hasRole("client"), caller.cabinetId(), term, term, term, state, state, scopedClient, scopedClient,
                 caller.hasRole("cabinet_manager"), caller.userId(),
-                caller.hasRole("client") ? "CLIENT" : "STAFF", Math.max(0L, (long) page) * 50L);
+                caller.hasRole("client") ? "CLIENT" : "STAFF", limit, Math.max(0L, (long) page) * 50L);
     }
 
     @PostMapping("/dossiers")
@@ -488,6 +503,7 @@ public class CaseWorkController {
     public record ClientInput(String name, String email, String phone, String clientType, String ice,
             String registrationNumber, String taxNumber, String address, String city, String representativeName) {}
     public record CaseInput(String title, String description, String clientId, String status) {}
+    public record PageSlice<T>(int page, int pageSize, boolean hasNext, List<T> items) {}
     public record DashboardMetric(boolean available, Double value, String unit) {}
     public record TaskInput(String caseId, String title, String description, java.time.Instant dueAt, String assigneeId, String priority) {}
     public record CommentInput(String body, String visibility) {}
